@@ -32,3 +32,6 @@ test-coverage:
 
 # Run all checks (format, vet, test, build)
 check: fmt vet test build
+
+dev: build
+    ./gh-dash --demo
