@@ -13,18 +13,7 @@ var (
 // QueryResult represents the GraphQL query response
 type QueryResult struct {
 	Viewer struct {
-		Login         githubv4.String
-		Organizations struct {
-			Nodes []struct {
-				Login githubv4.String
-				Teams struct {
-					Nodes []struct {
-						Slug githubv4.String
-						Name githubv4.String
-					}
-				} `graphql:"teams(first: 100, userLogins: [])"`
-			}
-		} `graphql:"organizations(first: 100)"`
+		Login githubv4.String
 	}
 	Search struct {
 		IssueCount githubv4.Int
@@ -46,16 +35,7 @@ type QueryResult struct {
 				TimelineItems struct {
 					Nodes []struct {
 						ReviewRequestedEvent struct {
-							CreatedAt         githubv4.DateTime
-							RequestedReviewer struct {
-								User struct {
-									Login githubv4.String
-								} `graphql:"... on User"`
-								Team struct {
-									Name githubv4.String
-									Slug githubv4.String
-								} `graphql:"... on Team"`
-							}
+							CreatedAt githubv4.DateTime
 						} `graphql:"... on ReviewRequestedEvent"`
 					}
 				} `graphql:"timelineItems(first: 100, itemTypes: REVIEW_REQUESTED_EVENT)"`

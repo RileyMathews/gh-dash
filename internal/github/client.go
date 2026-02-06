@@ -43,11 +43,18 @@ func NewClient() (*Client, error) {
 	}, nil
 }
 
-// QueryPRs fetches pull requests that need the user's review
-func (c *Client) QueryPRs(ctx context.Context) (*QueryResult, error) {
+// QueryPRs fetches pull requests that need the user's review.
+// If repo is non-empty, filters to that specific repository (format: "owner/repo").
+func (c *Client) QueryPRs(ctx context.Context, repo string) (*QueryResult, error) {
 	var query QueryResult
+
+	searchQuery := "type:pr state:open review-requested:@me"
+	if repo != "" {
+		searchQuery += " repo:" + repo
+	}
+
 	variables := map[string]interface{}{
-		"searchQuery": githubv4.String("type:pr state:open review-requested:@me"),
+		"searchQuery": githubv4.String(searchQuery),
 		"cursor":      (*githubv4.String)(nil),
 	}
 
