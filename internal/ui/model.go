@@ -25,7 +25,8 @@ type prItem struct {
 }
 
 func (i prItem) Title() string {
-	return fmt.Sprintf("%s#%d - %s", i.pr.Repository, i.pr.Number, i.pr.Title)
+	statusPrefix := FormatStatusIndicators(i.pr)
+	return fmt.Sprintf("%s %s#%d - %s", statusPrefix, i.pr.Repository, i.pr.Number, i.pr.Title)
 }
 
 func (i prItem) Description() string {

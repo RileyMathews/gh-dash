@@ -5,14 +5,36 @@ import (
 	"time"
 )
 
+// CIStatus represents the status of CI checks for a PR
+type CIStatus string
+
+const (
+	CIStatusPassing CIStatus = "passing"
+	CIStatusFailing CIStatus = "failing"
+	CIStatusPending CIStatus = "pending"
+	CIStatusNone    CIStatus = "none"
+)
+
+// ReviewStatus represents the review status of a PR
+type ReviewStatus string
+
+const (
+	ReviewStatusApproved         ReviewStatus = "approved"
+	ReviewStatusChangesRequested ReviewStatus = "changes-requested"
+	ReviewStatusReviewRequired   ReviewStatus = "review-required"
+	ReviewStatusNone             ReviewStatus = "none"
+)
+
 // PR represents a pull request
 type PR struct {
-	Number      int
-	Title       string
-	URL         string
-	Repository  string // "owner/repo"
-	RequestedAt time.Time
-	Author      string
+	Number       int
+	Title        string
+	URL          string
+	Repository   string // "owner/repo"
+	RequestedAt  time.Time
+	Author       string
+	CIStatus     CIStatus
+	ReviewStatus ReviewStatus
 }
 
 // RelativeTime returns a human-friendly relative time string

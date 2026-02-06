@@ -39,6 +39,10 @@ type QueryResult struct {
 						} `graphql:"... on ReviewRequestedEvent"`
 					}
 				} `graphql:"timelineItems(first: 100, itemTypes: REVIEW_REQUESTED_EVENT)"`
+				ReviewDecision    githubv4.String
+				StatusCheckRollup *struct {
+					State githubv4.String
+				}
 			} `graphql:"... on PullRequest"`
 		}
 	} `graphql:"search(query: $searchQuery, type: ISSUE, first: 100, after: $cursor)"`

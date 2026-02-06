@@ -20,4 +20,17 @@ var (
 	emptyStyle = lipgloss.NewStyle().
 			Foreground(lipgloss.Color("240")).
 			Padding(1, 2)
+
+	// Status indicator styles
+	statusPassStyle = lipgloss.NewStyle().
+			Foreground(lipgloss.Color("2")) // Green
+
+	statusFailStyle = lipgloss.NewStyle().
+			Foreground(lipgloss.Color("1")) // Red
+
+	statusPendingStyle = lipgloss.NewStyle().
+				Foreground(lipgloss.Color("3")) // Yellow
+
+	statusNoneStyle = lipgloss.NewStyle().
+			Foreground(lipgloss.Color("240")) // Gray
 )

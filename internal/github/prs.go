@@ -20,12 +20,14 @@ func ProcessPRs(result *QueryResult) []models.PR {
 		requestedAt := findEarliestReviewRequest(pr.TimelineItems.Nodes, pr.CreatedAt.Time)
 
 		prs = append(prs, models.PR{
-			Number:      int(pr.Number),
-			Title:       string(pr.Title),
-			URL:         string(pr.URL),
-			Repository:  string(pr.Repository.Owner.Login) + "/" + string(pr.Repository.Name),
-			RequestedAt: requestedAt,
-			Author:      string(pr.Author.Login),
+			Number:       int(pr.Number),
+			Title:        string(pr.Title),
+			URL:          string(pr.URL),
+			Repository:   string(pr.Repository.Owner.Login) + "/" + string(pr.Repository.Name),
+			RequestedAt:  requestedAt,
+			Author:       string(pr.Author.Login),
+			CIStatus:     convertCIStatus(pr.StatusCheckRollup),
+			ReviewStatus: convertReviewStatus(string(pr.ReviewDecision)),
 		})
 	}
 
@@ -62,4 +64,43 @@ func findEarliestReviewRequest(events []timelineEvent, fallback time.Time) time.
 		return fallback
 	}
 	return earliest
+}
+
+// convertCIStatus converts the GraphQL StatusCheckRollup to our CI status model.
+// This is a pure function that maps GitHub's status states to our simplified model.
+func convertCIStatus(rollup *struct{ State githubv4.String }) models.CIStatus {
+	if rollup == nil {
+		return models.CIStatusNone
+	}
+
+	state := string(rollup.State)
+	switch state {
+	case "SUCCESS":
+		return models.CIStatusPassing
+	case "FAILURE", "ERROR":
+		return models.CIStatusFailing
+	case "PENDING", "EXPECTED":
+		return models.CIStatusPending
+	default:
+		return models.CIStatusNone
+	}
+}
+
+// convertReviewStatus converts the GraphQL ReviewDecision to our review status model.
+// This is a pure function that maps GitHub's review decisions to our simplified model.
+func convertReviewStatus(decision string) models.ReviewStatus {
+	if decision == "" {
+		return models.ReviewStatusNone
+	}
+
+	switch decision {
+	case "APPROVED":
+		return models.ReviewStatusApproved
+	case "CHANGES_REQUESTED":
+		return models.ReviewStatusChangesRequested
+	case "REVIEW_REQUIRED":
+		return models.ReviewStatusReviewRequired
+	default:
+		return models.ReviewStatusNone
+	}
 }
