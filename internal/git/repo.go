@@ -1,7 +1,6 @@
 package git
 
 import (
-	"regexp"
 	"strings"
 
 	"github.com/go-git/go-git/v5"
@@ -35,36 +34,19 @@ func GetCurrentRepo() string {
 // Handles both SSH and HTTPS formats:
 // - git@github.com:owner/repo.git
 // - https://github.com/owner/repo.git
+// - http://github.com/owner/repo.git
 func parseGitHubRepo(url string) string {
-	// SSH format: git@github.com:owner/repo.git
-	sshRegex := regexp.MustCompile(`git@github\.com:([^/]+)/(.+?)(?:\.git)?$`)
-	if matches := sshRegex.FindStringSubmatch(url); len(matches) == 3 {
-		return matches[1] + "/" + matches[2]
+	// Remove .git suffix if present
+	url = strings.TrimSuffix(url, ".git")
+
+	// SSH format: git@github.com:owner/repo
+	if strings.HasPrefix(url, "git@github.com:") {
+		return strings.TrimPrefix(url, "git@github.com:")
 	}
 
-	// HTTPS format: https://github.com/owner/repo.git
-	httpsRegex := regexp.MustCompile(`https://github\.com/([^/]+)/(.+?)(?:\.git)?$`)
-	if matches := httpsRegex.FindStringSubmatch(url); len(matches) == 3 {
-		return matches[1] + "/" + matches[2]
-	}
-
-	// HTTP format (less common): http://github.com/owner/repo.git
-	httpRegex := regexp.MustCompile(`http://github\.com/([^/]+)/(.+?)(?:\.git)?$`)
-	if matches := httpRegex.FindStringSubmatch(url); len(matches) == 3 {
-		return matches[1] + "/" + matches[2]
-	}
-
-	// If we can't parse it, try a simple approach
-	// Look for github.com and extract the next two path components
-	if strings.Contains(url, "github.com") {
-		parts := strings.Split(url, "/")
-		for i, part := range parts {
-			if part == "github.com" && i+2 < len(parts) {
-				owner := parts[i+1]
-				repo := strings.TrimSuffix(parts[i+2], ".git")
-				return owner + "/" + repo
-			}
-		}
+	// HTTP(S) format: https://github.com/owner/repo or http://github.com/owner/repo
+	if idx := strings.Index(url, "github.com/"); idx != -1 {
+		return strings.TrimPrefix(url[idx:], "github.com/")
 	}
 
 	return ""

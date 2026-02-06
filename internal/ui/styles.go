@@ -12,13 +12,6 @@ var (
 			Foreground(lipgloss.Color("250")).
 			Padding(1, 0, 0, 0)
 
-	// PR title style - default terminal color
-	titleStyle = lipgloss.NewStyle()
-
-	// PR metadata style - subtle gray
-	metadataStyle = lipgloss.NewStyle().
-			Foreground(lipgloss.Color("240"))
-
 	// Error message style - simple, no bold or bright colors
 	errorStyle = lipgloss.NewStyle().
 			Padding(1, 2)
@@ -27,7 +20,4 @@ var (
 	emptyStyle = lipgloss.NewStyle().
 			Foreground(lipgloss.Color("240")).
 			Padding(1, 2)
-
-	// Selected item style - default, no special color
-	selectedStyle = lipgloss.NewStyle()
 )

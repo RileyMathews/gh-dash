@@ -22,5 +22,13 @@ fmt:
 vet:
     go vet ./...
 
-# Run all checks
-check: fmt vet build
+# Run tests
+test:
+    go test ./... -v
+
+# Run tests with coverage
+test-coverage:
+    go test ./... -cover
+
+# Run all checks (format, vet, test, build)
+check: fmt vet test build
