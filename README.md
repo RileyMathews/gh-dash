@@ -49,6 +49,18 @@ gh-dash
 # Run from inside a git repository to see only PRs for that repo
 cd /path/to/your/repo
 gh-dash
+
+# Print PRs in plain text instead of opening the TUI
+gh-dash --text
+
+# Combine demo data with plain-text output
+gh-dash --demo --text
+
+# Print PRs as JSON for scripting/automation
+gh-dash --json
+
+# Combine demo data with JSON output
+gh-dash --demo --json
 ```
 
 ### Keyboard Shortcuts
