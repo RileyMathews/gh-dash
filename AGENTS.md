@@ -31,6 +31,9 @@ just run
 
 # Run with Go (no build artifact)
 go run ./cmd/gh-dash
+
+# Run with json output. Great for fast iteration by agents.
+go run ./cmd/gh-dash --json
 ```
 
 ### Code Quality
