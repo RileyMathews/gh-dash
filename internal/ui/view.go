@@ -52,7 +52,7 @@ func renderHeader(username, repo string) string {
 
 // renderFooter creates the help footer
 func renderFooter() string {
-	help := "↑/↓: navigate | enter: open in browser | q: quit"
+	help := "↑/↓: navigate | enter: open in browser | r: refresh | q: quit"
 	return footerStyle.Render(help)
 }
 

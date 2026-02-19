@@ -41,6 +41,7 @@ This automatically filters the PR list to show only PRs from the current reposit
 | `↑` / `k` | Move up in the list |
 | `↓` / `j` | Move down in the list |
 | `Enter` | Open selected PR in your default browser |
+| `r` | Refresh pull requests |
 | `q` | Quit the application |
 | `Ctrl+C` | Quit the application |
 

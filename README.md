@@ -104,6 +104,7 @@ The dashboard currently uses these built-in sections:
 
 - `↑/↓` or `j/k` - Navigate through PR list
 - `Enter` - Open selected PR in browser
+- `r` - Refresh pull requests
 - `q` or `Ctrl+C` - Quit
 
 ## How It Works
