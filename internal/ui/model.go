@@ -12,39 +12,60 @@ import (
 // Model represents the TUI state
 type Model struct {
 	list     list.Model
-	prs      []models.PR
+	sections []models.PRSection
 	username string
 	repo     string
 	err      error
 	quitting bool
 }
 
-// prItem implements list.Item interface for PR
-type prItem struct {
-	pr models.PR
+type sectionHeaderItem struct {
+	name  string
+	count int
 }
 
-func (i prItem) Title() string {
+func (i sectionHeaderItem) Title() string {
+	return fmt.Sprintf("[%s] (%d)", i.name, i.count)
+}
+
+func (i sectionHeaderItem) Description() string {
+	return ""
+}
+
+func (i sectionHeaderItem) FilterValue() string {
+	return i.name
+}
+
+// sectionPRItem implements list.Item interface for a PR inside a section.
+type sectionPRItem struct {
+	sectionName string
+	pr          models.PR
+}
+
+func (i sectionPRItem) Title() string {
 	statusPrefix := FormatStatusIndicators(i.pr)
 	return fmt.Sprintf("%s %s#%d - %s", statusPrefix, i.pr.Repository, i.pr.Number, i.pr.Title)
 }
 
-func (i prItem) Description() string {
-	return fmt.Sprintf("Requested: %s | Author: @%s",
+func (i sectionPRItem) Description() string {
+	return fmt.Sprintf("Section: %s | Requested: %s | Author: @%s",
+		i.sectionName,
 		models.RelativeTime(i.pr.RequestedAt),
 		i.pr.Author)
 }
 
-func (i prItem) FilterValue() string {
+func (i sectionPRItem) FilterValue() string {
 	return i.pr.Title
 }
 
 // NewModel creates a new TUI model
-func NewModel(prs []models.PR, username, repo string) Model {
-	// Convert PRs to list items
-	items := make([]list.Item, len(prs))
-	for i, pr := range prs {
-		items[i] = prItem{pr: pr}
+func NewModel(sections []models.PRSection, username, repo string) Model {
+	items := make([]list.Item, 0, totalRows(sections))
+	for _, section := range sections {
+		items = append(items, sectionHeaderItem{name: section.Name, count: len(section.PRs)})
+		for _, pr := range section.PRs {
+			items = append(items, sectionPRItem{sectionName: section.Name, pr: pr})
+		}
 	}
 
 	// Create list with custom delegate for neutral styling
@@ -65,7 +86,7 @@ func NewModel(prs []models.PR, username, repo string) Model {
 
 	return Model{
 		list:     l,
-		prs:      prs,
+		sections: sections,
 		username: username,
 		repo:     repo,
 	}
@@ -85,7 +106,7 @@ func (m Model) Init() tea.Cmd {
 
 // GetSelectedPR returns the currently selected PR, if any
 func (m Model) GetSelectedPR() *models.PR {
-	if len(m.prs) == 0 {
+	if countPRs(m.sections) == 0 {
 		return nil
 	}
 
@@ -94,10 +115,29 @@ func (m Model) GetSelectedPR() *models.PR {
 		return nil
 	}
 
-	item, ok := selected.(prItem)
+	item, ok := selected.(sectionPRItem)
 	if !ok {
 		return nil
 	}
 
 	return &item.pr
+}
+
+func totalRows(sections []models.PRSection) int {
+	total := 0
+	for _, section := range sections {
+		total++
+		total += len(section.PRs)
+	}
+
+	return total
+}
+
+func countPRs(sections []models.PRSection) int {
+	total := 0
+	for _, section := range sections {
+		total += len(section.PRs)
+	}
+
+	return total
 }

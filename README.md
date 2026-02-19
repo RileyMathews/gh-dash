@@ -4,8 +4,9 @@ A terminal UI for viewing GitHub pull requests that need your review.
 
 ## Features
 
-- 🎯 Shows PRs where review was requested from you or your teams
-- 📍 Context-aware: automatically filters to current repository when run inside a git directory
+- 🎯 Opinionated dashboard sections for common review workflows
+- 👥 Optional watch lists for teams and team members
+- 🧠 Rich in-memory classification after GitHub fetches
 - ⌨️ Simple keyboard navigation
 - 🌐 Opens PRs directly in your browser
 - ⏱️ Displays relative timestamps for review requests
@@ -46,8 +47,7 @@ For permanent setup, add this to your `~/.bashrc`, `~/.zshrc`, or equivalent.
 # Run from anywhere to see all PRs requesting your review
 gh-dash
 
-# Run from inside a git repository to see only PRs for that repo
-cd /path/to/your/repo
+# Run from any directory
 gh-dash
 
 # Print PRs in plain text instead of opening the TUI
@@ -61,7 +61,44 @@ gh-dash --json
 
 # Combine demo data with JSON output
 gh-dash --demo --json
+
+# Use a specific config file
+gh-dash --config /path/to/config.toml
 ```
+
+## Configuration
+
+gh-dash supports optional watch-list configuration via a TOML config file.
+
+- Default config path: `~/.config/gh-dash/config.toml` (XDG via `os.UserConfigDir`)
+- Override path for local development:
+  - `--config /path/to/config.toml`
+  - `GH_DASH_CONFIG=/path/to/config.toml`
+  - Precedence: `--config` > `GH_DASH_CONFIG` > default XDG path
+
+If no config file is present at the default path, gh-dash runs with empty watch lists.
+
+### Config Format
+
+```toml
+version = 1
+
+[watch]
+teams = ["acme/platform", "acme/backend"]
+team_members = ["alice", "bob"]
+```
+
+Configured values are used for the "Team review requests" section.
+
+The dashboard currently uses these built-in sections:
+
+- Needs my review
+- Returned to me
+- Approved
+- Team review requests
+- Waiting for reviews
+- Drafts
+- Waiting for author
 
 ### Keyboard Shortcuts
 
@@ -72,12 +109,12 @@ gh-dash --demo --json
 ## How It Works
 
 1. Reads your GitHub token from the `GITHUB_TOKEN` environment variable
-2. Queries GitHub GraphQL API to find:
-   - Your GitHub teams
-   - Open PRs where review was requested from you or your teams
-3. Optionally filters PRs to the current repository (if running inside a git directory)
-4. Displays PRs sorted by review request date (newest first)
-5. Allows you to open PRs in your browser with a single keypress
+2. Loads watch configuration from config if present
+3. Fetches candidate PRs from GitHub using coarse queries
+4. Computes derived review fields in memory
+5. Assigns PRs into opinionated sections in priority order
+6. Displays sectioned PR lists sorted by review request date (newest first)
+7. Allows you to open PRs in your browser with a single keypress
 
 ## Development
 
@@ -87,6 +124,9 @@ just build
 
 # Run directly
 just run
+
+# Run demo mode with a local config file
+just dev-config
 
 # Clean build artifacts
 just clean

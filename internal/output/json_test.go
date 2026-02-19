@@ -12,18 +12,21 @@ func TestRenderJSON(t *testing.T) {
 	now := time.Date(2026, 2, 19, 12, 0, 0, 0, time.UTC)
 	requestedAt := now.Add(-2 * time.Hour)
 
-	prs := []models.PR{{
-		Number:       42,
-		Title:        "Fix flaky test",
-		URL:          "https://github.com/example/repo/pull/42",
-		Repository:   "example/repo",
-		RequestedAt:  requestedAt,
-		Author:       "alice",
-		CIStatus:     models.CIStatusPassing,
-		ReviewStatus: models.ReviewStatusReviewRequired,
+	sections := []models.PRSection{{
+		Name: "Needs review",
+		PRs: []models.PR{{
+			Number:       42,
+			Title:        "Fix flaky test",
+			URL:          "https://github.com/example/repo/pull/42",
+			Repository:   "example/repo",
+			RequestedAt:  requestedAt,
+			Author:       "alice",
+			CIStatus:     models.CIStatusPassing,
+			ReviewStatus: models.ReviewStatusReviewRequired,
+		}},
 	}}
 
-	rendered, err := RenderJSON(prs, "riley", "example/repo", now)
+	rendered, err := RenderJSON(sections, "riley", "example/repo", now)
 	if err != nil {
 		t.Fatalf("RenderJSON() unexpected error: %v", err)
 	}
@@ -43,9 +46,25 @@ func TestRenderJSON(t *testing.T) {
 		t.Fatalf("repository mismatch: %#v", parsed["repository"])
 	}
 
-	pullRequests, ok := parsed["pull_requests"].([]interface{})
+	sectionsJSON, ok := parsed["sections"].([]interface{})
 	if !ok {
-		t.Fatalf("pull_requests has wrong type: %#v", parsed["pull_requests"])
+		t.Fatalf("sections has wrong type: %#v", parsed["sections"])
+	}
+	if len(sectionsJSON) != 1 {
+		t.Fatalf("sections length mismatch: %d", len(sectionsJSON))
+	}
+
+	firstSection, ok := sectionsJSON[0].(map[string]interface{})
+	if !ok {
+		t.Fatalf("first section has wrong type: %#v", sectionsJSON[0])
+	}
+
+	if firstSection["name"] != "Needs review" {
+		t.Fatalf("section name mismatch: %#v", firstSection["name"])
+	}
+	pullRequests, ok := firstSection["pull_requests"].([]interface{})
+	if !ok {
+		t.Fatalf("pull_requests has wrong type: %#v", firstSection["pull_requests"])
 	}
 	if len(pullRequests) != 1 {
 		t.Fatalf("pull_requests length mismatch: %d", len(pullRequests))
@@ -93,11 +112,11 @@ func TestRenderJSONOmitsOptionalFields(t *testing.T) {
 		t.Fatal("repository should be omitted when empty")
 	}
 
-	pullRequests, ok := parsed["pull_requests"].([]interface{})
+	sectionsJSON, ok := parsed["sections"].([]interface{})
 	if !ok {
-		t.Fatalf("pull_requests has wrong type: %#v", parsed["pull_requests"])
+		t.Fatalf("sections has wrong type: %#v", parsed["sections"])
 	}
-	if len(pullRequests) != 0 {
-		t.Fatalf("expected empty pull_requests, got %d items", len(pullRequests))
+	if len(sectionsJSON) != 0 {
+		t.Fatalf("expected empty sections, got %d items", len(sectionsJSON))
 	}
 }

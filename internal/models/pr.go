@@ -33,6 +33,7 @@ type PR struct {
 	Repository   string // "owner/repo"
 	RequestedAt  time.Time
 	Author       string
+	IsDraft      bool
 	CIStatus     CIStatus
 	ReviewStatus ReviewStatus
 }

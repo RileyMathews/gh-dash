@@ -9,17 +9,14 @@ import (
 )
 
 // RenderNow renders pull request output using the current time.
-func RenderNow(prs []models.PR, username, repo string) string {
-	return Render(prs, username, repo, time.Now())
+func RenderNow(sections []models.PRSection, username, repo string) string {
+	return Render(sections, username, repo, time.Now())
 }
 
 // Render renders pull requests in a plain-text format for terminal output.
-func Render(prs []models.PR, username, repo string, now time.Time) string {
-	if len(prs) == 0 {
-		if repo != "" {
-			return fmt.Sprintf("No pull requests awaiting your review in %s\n", repo)
-		}
-		return "No pull requests awaiting your review\n"
+func Render(sections []models.PRSection, username, repo string, now time.Time) string {
+	if countPRs(sections) == 0 {
+		return "No pull requests matched your configured sections\n"
 	}
 
 	var b strings.Builder
@@ -36,20 +33,38 @@ func Render(prs []models.PR, username, repo string, now time.Time) string {
 	b.WriteString("\n")
 	b.WriteString("\n")
 
-	for i, pr := range prs {
-		b.WriteString(fmt.Sprintf("%s#%d: %s\n", pr.Repository, pr.Number, pr.Title))
-		b.WriteString(fmt.Sprintf("  Author: @%s\n", pr.Author))
-		b.WriteString(fmt.Sprintf("  Requested: %s\n", models.RelativeTimeTo(pr.RequestedAt, now)))
-		b.WriteString(fmt.Sprintf("  CI: %s | Review: %s\n", formatCIStatus(pr.CIStatus), formatReviewStatus(pr.ReviewStatus)))
-		b.WriteString(fmt.Sprintf("  URL: %s\n", pr.URL))
+	for i, section := range sections {
+		b.WriteString(fmt.Sprintf("[%s] (%d)", section.Name, len(section.PRs)))
+		b.WriteString("\n")
 
-		if i < len(prs)-1 {
+		if len(section.PRs) == 0 {
+			b.WriteString("  No matching pull requests\n")
+		} else {
+			for _, pr := range section.PRs {
+				b.WriteString(fmt.Sprintf("%s#%d: %s\n", pr.Repository, pr.Number, pr.Title))
+				b.WriteString(fmt.Sprintf("  Author: @%s\n", pr.Author))
+				b.WriteString(fmt.Sprintf("  Requested: %s\n", models.RelativeTimeTo(pr.RequestedAt, now)))
+				b.WriteString(fmt.Sprintf("  CI: %s | Review: %s\n", formatCIStatus(pr.CIStatus), formatReviewStatus(pr.ReviewStatus)))
+				b.WriteString(fmt.Sprintf("  URL: %s\n", pr.URL))
+				b.WriteString("\n")
+			}
+		}
+
+		if i < len(sections)-1 {
 			b.WriteString("\n")
 		}
 	}
 
-	b.WriteString("\n")
 	return b.String()
+}
+
+func countPRs(sections []models.PRSection) int {
+	total := 0
+	for _, section := range sections {
+		total += len(section.PRs)
+	}
+
+	return total
 }
 
 func formatCIStatus(status models.CIStatus) string {

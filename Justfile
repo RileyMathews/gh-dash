@@ -4,7 +4,7 @@ build:
 
 # Run the application
 run: build
-    ./gh-dash
+    ./gh-dash --config ./config.dev.toml
 
 # Clean build artifacts
 clean:
@@ -34,4 +34,7 @@ test-coverage:
 check: fmt vet test build
 
 dev: build
-    ./gh-dash --demo
+    ./gh-dash --config ./config.dev.toml
+
+dev-agent: build
+    ./gh-dash --config ./config.dev.toml --json

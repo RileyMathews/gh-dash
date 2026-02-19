@@ -23,6 +23,7 @@ type QueryResult struct {
 				Title     githubv4.String
 				URL       githubv4.String
 				CreatedAt githubv4.DateTime
+				IsDraft   githubv4.Boolean
 				Author    struct {
 					Login githubv4.String
 				}
@@ -43,6 +44,30 @@ type QueryResult struct {
 				StatusCheckRollup *struct {
 					State githubv4.String
 				}
+				ReviewRequests struct {
+					Nodes []struct {
+						RequestedReviewer struct {
+							User struct {
+								Login githubv4.String
+							} `graphql:"... on User"`
+							Team struct {
+								Slug         githubv4.String
+								Organization struct {
+									Login githubv4.String
+								}
+							} `graphql:"... on Team"`
+						}
+					} `graphql:"nodes"`
+				} `graphql:"reviewRequests(first: 100)"`
+				Reviews struct {
+					Nodes []struct {
+						Author struct {
+							Login githubv4.String
+						}
+						State       githubv4.String
+						SubmittedAt githubv4.DateTime
+					} `graphql:"nodes"`
+				} `graphql:"reviews(first: 100)"`
 			} `graphql:"... on PullRequest"`
 		}
 	} `graphql:"search(query: $searchQuery, type: ISSUE, first: 100, after: $cursor)"`

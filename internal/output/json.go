@@ -8,9 +8,14 @@ import (
 )
 
 type jsonOutput struct {
-	GeneratedAt  string   `json:"generated_at"`
-	Username     string   `json:"username,omitempty"`
-	Repository   string   `json:"repository,omitempty"`
+	GeneratedAt string        `json:"generated_at"`
+	Username    string        `json:"username,omitempty"`
+	Repository  string        `json:"repository,omitempty"`
+	Sections    []jsonSection `json:"sections"`
+}
+
+type jsonSection struct {
+	Name         string   `json:"name"`
 	PullRequests []jsonPR `json:"pull_requests"`
 }
 
@@ -27,32 +32,42 @@ type jsonPR struct {
 }
 
 // RenderJSONNow renders pull request output as JSON using the current time.
-func RenderJSONNow(prs []models.PR, username, repo string) (string, error) {
-	return RenderJSON(prs, username, repo, time.Now())
+func RenderJSONNow(sections []models.PRSection, username, repo string) (string, error) {
+	return RenderJSON(sections, username, repo, time.Now())
 }
 
 // RenderJSON renders pull request output as pretty-printed JSON.
-func RenderJSON(prs []models.PR, username, repo string, now time.Time) (string, error) {
-	jsonPRs := make([]jsonPR, len(prs))
-	for i, pr := range prs {
-		jsonPRs[i] = jsonPR{
-			Number:       pr.Number,
-			Title:        pr.Title,
-			URL:          pr.URL,
-			Repository:   pr.Repository,
-			RequestedAt:  pr.RequestedAt.Format(time.RFC3339),
-			RequestedAgo: models.RelativeTimeTo(pr.RequestedAt, now),
-			Author:       pr.Author,
-			CIStatus:     string(pr.CIStatus),
-			ReviewStatus: string(pr.ReviewStatus),
+
+func RenderJSON(sections []models.PRSection, username, repo string, now time.Time) (string, error) {
+	jsonSections := make([]jsonSection, len(sections))
+
+	for i, section := range sections {
+		jsonPRs := make([]jsonPR, len(section.PRs))
+		for j, pr := range section.PRs {
+			jsonPRs[j] = jsonPR{
+				Number:       pr.Number,
+				Title:        pr.Title,
+				URL:          pr.URL,
+				Repository:   pr.Repository,
+				RequestedAt:  pr.RequestedAt.Format(time.RFC3339),
+				RequestedAgo: models.RelativeTimeTo(pr.RequestedAt, now),
+				Author:       pr.Author,
+				CIStatus:     string(pr.CIStatus),
+				ReviewStatus: string(pr.ReviewStatus),
+			}
+		}
+
+		jsonSections[i] = jsonSection{
+			Name:         section.Name,
+			PullRequests: jsonPRs,
 		}
 	}
 
 	payload := jsonOutput{
-		GeneratedAt:  now.Format(time.RFC3339),
-		Username:     username,
-		Repository:   repo,
-		PullRequests: jsonPRs,
+		GeneratedAt: now.Format(time.RFC3339),
+		Username:    username,
+		Repository:  repo,
+		Sections:    jsonSections,
 	}
 
 	b, err := json.MarshalIndent(payload, "", "  ")

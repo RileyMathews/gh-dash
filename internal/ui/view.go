@@ -17,7 +17,7 @@ func (m Model) View() string {
 	}
 
 	// Show empty state if no PRs
-	if len(m.prs) == 0 {
+	if countPRs(m.sections) == 0 {
 		return renderEmpty(m.repo)
 	}
 
@@ -65,9 +65,9 @@ func renderError(err error) string {
 
 // renderEmpty displays an empty state message
 func renderEmpty(repo string) string {
-	msg := "No pull requests awaiting your review"
+	msg := "No pull requests matched your configured sections"
 	if repo != "" {
-		msg = fmt.Sprintf("No pull requests awaiting your review in %s", repo)
+		msg = fmt.Sprintf("No pull requests matched your configured sections (current repo: %s)", repo)
 	}
 	help := "\n\nPress q to quit"
 	return emptyStyle.Render(msg + help)

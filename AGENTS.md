@@ -23,17 +23,8 @@ just install
 
 ### Running
 ```bash
-# Run with build
-just run
-
-# Run directly (after building)
-./gh-dash
-
-# Run with Go (no build artifact)
-go run ./cmd/gh-dash
-
-# Run with json output. Great for fast iteration by agents.
-go run ./cmd/gh-dash --json
+# Run the application with JSON output for quick iteration.
+just dev-agent
 ```
 
 ### Code Quality
