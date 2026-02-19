@@ -4,19 +4,37 @@ import (
 	"fmt"
 
 	"github.com/charmbracelet/bubbles/list"
+	"github.com/charmbracelet/bubbles/spinner"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+
 	"github.com/riley/gh-dash/internal/models"
 )
+
+// PRsLoadedMsg is sent when PR data has been fetched successfully
+type PRsLoadedMsg struct {
+	Sections []models.PRSection
+	Username string
+}
+
+// PRsErrorMsg is sent when PR fetching fails
+type PRsErrorMsg struct {
+	Err error
+}
 
 // Model represents the TUI state
 type Model struct {
 	list     list.Model
+	spinner  spinner.Model
 	sections []models.PRSection
 	username string
 	repo     string
 	err      error
 	quitting bool
+	loading  bool
+	fetchCmd tea.Cmd
+	width    int
+	height   int
 }
 
 type sectionHeaderItem struct {
@@ -58,37 +76,18 @@ func (i sectionPRItem) FilterValue() string {
 	return i.pr.Title
 }
 
-// NewModel creates a new TUI model
-func NewModel(sections []models.PRSection, username, repo string) Model {
-	items := make([]list.Item, 0, totalRows(sections))
-	for _, section := range sections {
-		items = append(items, sectionHeaderItem{name: section.Name, count: len(section.PRs)})
-		for _, pr := range section.PRs {
-			items = append(items, sectionPRItem{sectionName: section.Name, pr: pr})
-		}
-	}
-
-	// Create list with custom delegate for neutral styling
-	delegate := list.NewDefaultDelegate()
-	delegate.Styles.SelectedTitle = delegate.Styles.SelectedTitle.Foreground(lipgloss.Color("255")).Bold(false)
-	delegate.Styles.SelectedDesc = delegate.Styles.SelectedDesc.Foreground(lipgloss.Color("250")).Bold(false)
-	delegate.Styles.NormalTitle = delegate.Styles.NormalTitle.Foreground(lipgloss.Color("255")).Bold(false)
-	delegate.Styles.NormalDesc = delegate.Styles.NormalDesc.Foreground(lipgloss.Color("245")).Bold(false)
-
-	l := list.New(items, delegate, 0, 0)
-	l.Title = "Pull Requests Awaiting Review"
-	l.SetShowStatusBar(false)
-	l.SetFilteringEnabled(false)
-	l.SetShowHelp(false)
-
-	// Use neutral colors for the list title
-	l.Styles.Title = l.Styles.Title.Foreground(lipgloss.Color("255")).Bold(false).Background(lipgloss.Color("")).UnsetBackground()
+// NewModel creates a new TUI model that starts in a loading state.
+// fetchCmd is executed on Init to load PR data asynchronously.
+func NewModel(repo string, fetchCmd tea.Cmd) Model {
+	s := spinner.New()
+	s.Spinner = spinner.Dot
+	s.Style = lipgloss.NewStyle().Foreground(lipgloss.Color("245"))
 
 	return Model{
-		list:     l,
-		sections: sections,
-		username: username,
 		repo:     repo,
+		loading:  true,
+		spinner:  s,
+		fetchCmd: fetchCmd,
 	}
 }
 
@@ -101,7 +100,40 @@ func NewErrorModel(err error) Model {
 
 // Init initializes the model
 func (m Model) Init() tea.Cmd {
+	if m.fetchCmd != nil {
+		return tea.Batch(m.spinner.Tick, m.fetchCmd)
+	}
 	return nil
+}
+
+func (m *Model) buildList() {
+	items := make([]list.Item, 0, totalRows(m.sections))
+	for _, section := range m.sections {
+		items = append(items, sectionHeaderItem{name: section.Name, count: len(section.PRs)})
+		for _, pr := range section.PRs {
+			items = append(items, sectionPRItem{sectionName: section.Name, pr: pr})
+		}
+	}
+
+	delegate := list.NewDefaultDelegate()
+	delegate.Styles.SelectedTitle = delegate.Styles.SelectedTitle.Foreground(lipgloss.Color("255")).Bold(false)
+	delegate.Styles.SelectedDesc = delegate.Styles.SelectedDesc.Foreground(lipgloss.Color("250")).Bold(false)
+	delegate.Styles.NormalTitle = delegate.Styles.NormalTitle.Foreground(lipgloss.Color("255")).Bold(false)
+	delegate.Styles.NormalDesc = delegate.Styles.NormalDesc.Foreground(lipgloss.Color("245")).Bold(false)
+
+	l := list.New(items, delegate, 0, 0)
+	l.Title = "Pull Requests Awaiting Review"
+	l.SetShowStatusBar(false)
+	l.SetFilteringEnabled(false)
+	l.SetShowHelp(false)
+	l.Styles.Title = l.Styles.Title.Foreground(lipgloss.Color("255")).Bold(false).Background(lipgloss.Color("")).UnsetBackground()
+
+	if m.width > 0 && m.height > 0 {
+		h, v := headerStyle.GetFrameSize()
+		l.SetSize(m.width-h, m.height-v-4)
+	}
+
+	m.list = l
 }
 
 // GetSelectedPR returns the currently selected PR, if any

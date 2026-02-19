@@ -4,6 +4,7 @@ import (
 	"os/exec"
 	"runtime"
 
+	"github.com/charmbracelet/bubbles/spinner"
 	tea "github.com/charmbracelet/bubbletea"
 )
 
@@ -11,8 +12,7 @@ import (
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
-		// Don't process keys if we have an error
-		if m.err != nil {
+		if m.err != nil || m.loading {
 			if msg.String() == "q" || msg.String() == "ctrl+c" {
 				m.quitting = true
 				return m, tea.Quit
@@ -26,7 +26,6 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 
 		case "enter":
-			// Get selected PR and open in browser
 			pr := m.GetSelectedPR()
 			if pr != nil {
 				return m, openBrowserCmd(pr.URL)
@@ -34,13 +33,40 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 
+	case PRsLoadedMsg:
+		m.loading = false
+		m.sections = msg.Sections
+		m.username = msg.Username
+		m.buildList()
+		return m, nil
+
+	case PRsErrorMsg:
+		m.loading = false
+		m.err = msg.Err
+		return m, nil
+
+	case spinner.TickMsg:
+		if m.loading {
+			var cmd tea.Cmd
+			m.spinner, cmd = m.spinner.Update(msg)
+			return m, cmd
+		}
+		return m, nil
+
 	case tea.WindowSizeMsg:
-		h, v := headerStyle.GetFrameSize()
-		m.list.SetSize(msg.Width-h, msg.Height-v-4) // Reserve space for header and footer
+		m.width = msg.Width
+		m.height = msg.Height
+		if !m.loading {
+			h, v := headerStyle.GetFrameSize()
+			m.list.SetSize(msg.Width-h, msg.Height-v-4)
+		}
 		return m, nil
 	}
 
-	// Let the list handle other messages
+	if m.loading {
+		return m, nil
+	}
+
 	var cmd tea.Cmd
 	m.list, cmd = m.list.Update(msg)
 	return m, cmd

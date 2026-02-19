@@ -11,29 +11,27 @@ func (m Model) View() string {
 		return ""
 	}
 
-	// Show error if present
 	if m.err != nil {
 		return renderError(m.err)
 	}
 
-	// Show empty state if no PRs
+	if m.loading {
+		return renderLoading(m.spinner.View(), m.repo)
+	}
+
 	if countPRs(m.sections) == 0 {
 		return renderEmpty(m.repo)
 	}
 
-	// Build the view
 	var b strings.Builder
 
-	// Header
 	header := renderHeader(m.username, m.repo)
 	b.WriteString(header)
 	b.WriteString("\n\n")
 
-	// PR List
 	b.WriteString(m.list.View())
 	b.WriteString("\n")
 
-	// Footer
 	footer := renderFooter()
 	b.WriteString(footer)
 
@@ -61,6 +59,15 @@ func renderFooter() string {
 // renderError displays an error message
 func renderError(err error) string {
 	return errorStyle.Render(fmt.Sprintf("Error: %s\n\nPress q to quit", err))
+}
+
+func renderLoading(spinnerView, repo string) string {
+	msg := fmt.Sprintf("%s Fetching pull requests…", spinnerView)
+	if repo != "" {
+		msg = fmt.Sprintf("%s Fetching pull requests for %s…", spinnerView, repo)
+	}
+	help := "\n\nPress q to quit"
+	return loadingStyle.Render(msg + help)
 }
 
 // renderEmpty displays an empty state message
