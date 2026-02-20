@@ -17,7 +17,7 @@ type Config struct {
 	Watch   WatchConfig `toml:"watch"`
 }
 
-// WatchConfig defines watched teams and members for team-level sections.
+// WatchConfig defines watched teams and members for watched-author sections.
 type WatchConfig struct {
 	Teams       []string `toml:"teams"`
 	TeamMembers []string `toml:"team_members"`

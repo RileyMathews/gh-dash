@@ -72,3 +72,20 @@ type QueryResult struct {
 		}
 	} `graphql:"search(query: $searchQuery, type: ISSUE, first: 100, after: $cursor)"`
 }
+
+// TeamMembersQueryResult represents the GraphQL response for listing team members.
+type TeamMembersQueryResult struct {
+	Organization *struct {
+		Team *struct {
+			Members struct {
+				Nodes []struct {
+					Login githubv4.String
+				} `graphql:"nodes"`
+				PageInfo struct {
+					HasNextPage githubv4.Boolean
+					EndCursor   githubv4.String
+				} `graphql:"pageInfo"`
+			} `graphql:"members(first: 100, after: $cursor)"`
+		} `graphql:"team(slug: $teamSlug)"`
+	} `graphql:"organization(login: $orgLogin)"`
+}

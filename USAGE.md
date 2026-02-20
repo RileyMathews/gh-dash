@@ -21,9 +21,10 @@ cd ~
 ./path/to/gh-dash
 ```
 
-This will show all open PRs across all repositories where:
-- You were directly requested as a reviewer
-- Any of your GitHub teams were requested as reviewers
+This will show open PRs across all repositories, organized into dashboard sections based on:
+- PRs requesting your review
+- PRs authored by users you watch directly
+- PRs authored by members of teams you watch
 
 ### View PRs for a Specific Repository
 Run `gh-dash` from within a git repository:

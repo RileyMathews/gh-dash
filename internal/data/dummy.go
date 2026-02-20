@@ -113,8 +113,7 @@ func (p *DummyProvider) GetPRs(ctx context.Context, cfg DashboardConfig) ([]mode
 
 	sections := dashboard.BuildSections(raw, dashboard.Config{
 		Username:       username,
-		WatchedTeams:   cfg.WatchedTeams,
-		WatchedMembers: cfg.WatchedMembers,
+		WatchedAuthors: cfg.WatchedMembers,
 	})
 
 	return sections, username, nil

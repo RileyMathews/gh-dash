@@ -2,8 +2,10 @@ package github
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"os"
+	"strings"
 
 	"github.com/shurcooL/githubv4"
 )
@@ -58,4 +60,54 @@ func (c *Client) QueryPRs(ctx context.Context, searchQuery string) (*QueryResult
 	}
 
 	return &query, nil
+}
+
+// QueryTeamMembers fetches all members for an org/team watch target.
+func (c *Client) QueryTeamMembers(ctx context.Context, team string) ([]string, error) {
+	parts := strings.SplitN(strings.ToLower(strings.TrimSpace(team)), "/", 2)
+	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
+		return nil, fmt.Errorf("invalid team %q: expected org/team", team)
+	}
+
+	orgLogin := parts[0]
+	teamSlug := parts[1]
+
+	members := make([]string, 0, 100)
+	var cursor *githubv4.String
+
+	for {
+		var query TeamMembersQueryResult
+		variables := map[string]interface{}{
+			"orgLogin": githubv4.String(orgLogin),
+			"teamSlug": githubv4.String(teamSlug),
+			"cursor":   cursor,
+		}
+
+		if err := c.client.Query(ctx, &query, variables); err != nil {
+			return nil, err
+		}
+
+		if query.Organization == nil {
+			return nil, fmt.Errorf("organization %q not found", orgLogin)
+		}
+		if query.Organization.Team == nil {
+			return nil, fmt.Errorf("team %q not found in organization %q", teamSlug, orgLogin)
+		}
+
+		for _, node := range query.Organization.Team.Members.Nodes {
+			if node.Login != "" {
+				members = append(members, string(node.Login))
+			}
+		}
+
+		page := query.Organization.Team.Members.PageInfo
+		if !bool(page.HasNextPage) {
+			break
+		}
+
+		next := githubv4.String(page.EndCursor)
+		cursor = &next
+	}
+
+	return members, nil
 }

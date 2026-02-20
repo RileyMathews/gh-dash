@@ -22,8 +22,10 @@ func TestBuildSectionsAssignsExpectedBuckets(t *testing.T) {
 			PR: models.PR{Number: 3, URL: "u3", Author: "me", ReviewStatus: models.ReviewStatusApproved, RequestedAt: now},
 		},
 		{ // Team review requests
-			PR:                 models.PR{Number: 4, URL: "u4", Author: "bob", ReviewStatus: models.ReviewStatusReviewRequired, RequestedAt: now},
-			ReviewRequestTeams: []string{"acme/platform"},
+			PR: models.PR{Number: 4, URL: "u4", Author: "bob", ReviewStatus: models.ReviewStatusReviewRequired, CIStatus: models.CIStatusPassing, RequestedAt: now},
+		},
+		{ // Team review requests (everything else)
+			PR: models.PR{Number: 8, URL: "u8", Author: "dana", ReviewStatus: models.ReviewStatusReviewRequired, CIStatus: models.CIStatusFailing, RequestedAt: now},
 		},
 		{ // Waiting for reviews
 			PR: models.PR{Number: 5, URL: "u5", Author: "me", ReviewStatus: models.ReviewStatusReviewRequired, RequestedAt: now},
@@ -42,18 +44,19 @@ func TestBuildSectionsAssignsExpectedBuckets(t *testing.T) {
 	}
 
 	sections := BuildSections(raw, Config{
-		Username:     "me",
-		WatchedTeams: []string{"acme/platform"},
+		Username:       "me",
+		WatchedAuthors: []string{"bob", "dana"},
 	})
 
 	expectedCounts := map[string]int{
-		"Needs my review":      1,
-		"Returned to me":       1,
-		"Approved":             1,
-		"Team review requests": 1,
-		"Waiting for reviews":  1,
-		"Drafts":               1,
-		"Waiting for author":   1,
+		"Needs my review":                        1,
+		"Returned to me":                         1,
+		"Approved":                               1,
+		"Team review requests":                   1,
+		"Waiting for reviews":                    1,
+		"Drafts":                                 1,
+		"Waiting for author":                     1,
+		"Team review requests (everything else)": 1,
 	}
 
 	for _, section := range sections {
@@ -69,16 +72,31 @@ func TestBuildSectionsAssignsExpectedBuckets(t *testing.T) {
 
 func TestTeamReviewRequestsExcludeMyPRs(t *testing.T) {
 	raw := []RawPR{{
-		PR:                 models.PR{Number: 9, URL: "u9", Author: "me", ReviewStatus: models.ReviewStatusReviewRequired},
-		ReviewRequestTeams: []string{"acme/platform"},
+		PR: models.PR{Number: 9, URL: "u9", Author: "me", ReviewStatus: models.ReviewStatusReviewRequired},
 	}}
 
-	sections := BuildSections(raw, Config{Username: "me", WatchedTeams: []string{"acme/platform"}})
+	sections := BuildSections(raw, Config{Username: "me", WatchedAuthors: []string{"me"}})
 
 	for _, section := range sections {
 		if section.Name == "Team review requests" && len(section.PRs) != 0 {
 			t.Fatal("team review requests should exclude PRs authored by me")
 		}
+		if section.Name == "Team review requests (everything else)" && len(section.PRs) != 0 {
+			t.Fatal("team review requests (everything else) should exclude PRs authored by me")
+		}
+	}
+}
+
+func TestTeamReviewRequestsEverythingElseIsLastSection(t *testing.T) {
+	sections := BuildSections(nil, Config{})
+
+	if len(sections) == 0 {
+		t.Fatal("expected non-empty sections")
+	}
+
+	last := sections[len(sections)-1]
+	if last.Name != "Team review requests (everything else)" {
+		t.Fatalf("last section mismatch: got %q", last.Name)
 	}
 }
 
@@ -121,7 +139,7 @@ func TestDraftPRsOnlyAppearInDraftSection(t *testing.T) {
 		}},
 	}}
 
-	sections := BuildSections(raw, Config{Username: "me", WatchedTeams: []string{"acme/platform"}})
+	sections := BuildSections(raw, Config{Username: "me", WatchedAuthors: []string{"alice"}})
 
 	for _, section := range sections {
 		if section.Name == "Drafts" {

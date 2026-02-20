@@ -34,20 +34,19 @@ type Review struct {
 // Config contains contextual values used to compute derived fields.
 type Config struct {
 	Username       string
-	WatchedTeams   []string
-	WatchedMembers []string
+	WatchedAuthors []string
 }
 
 // EnrichedPR contains derived fields used by section assignment.
 type EnrichedPR struct {
-	PR                           models.PR
-	IsAuthoredByMe               bool
-	HasOpenReviewRequestForMe    bool
-	HasOpenReviewRequestForWatch bool
-	HasUnaddressedChanges        bool
-	IsApproved                   bool
-	NeedsReview                  bool
-	MyLatestReviewState          reviewState
+	PR                        models.PR
+	IsAuthoredByMe            bool
+	HasOpenReviewRequestForMe bool
+	IsAuthoredByWatched       bool
+	HasUnaddressedChanges     bool
+	IsApproved                bool
+	NeedsReview               bool
+	MyLatestReviewState       reviewState
 }
 
 // BuildSections computes and assigns PRs into opinionated dashboard sections.
@@ -105,7 +104,8 @@ func newSections() []sectionDef {
 		{
 			name: "Team review requests",
 			match: func(pr EnrichedPR) bool {
-				return !pr.IsAuthoredByMe && !pr.PR.IsDraft && pr.HasOpenReviewRequestForWatch
+				return !pr.IsAuthoredByMe && !pr.PR.IsDraft && pr.IsAuthoredByWatched &&
+					pr.PR.CIStatus == models.CIStatusPassing && pr.NeedsReview
 			},
 		},
 		{
@@ -126,32 +126,32 @@ func newSections() []sectionDef {
 				return !pr.IsAuthoredByMe && !pr.PR.IsDraft && pr.HasUnaddressedChanges && pr.MyLatestReviewState == reviewStateChangesRequested
 			},
 		},
+		{
+			name: "Team review requests (everything else)",
+			match: func(pr EnrichedPR) bool {
+				return !pr.IsAuthoredByMe && !pr.PR.IsDraft && pr.IsAuthoredByWatched
+			},
+		},
 	}
 }
 
 func enrich(raw []RawPR, cfg Config) []EnrichedPR {
 	username := strings.ToLower(strings.TrimSpace(cfg.Username))
-	watchUsers := normalizeSet(cfg.WatchedMembers)
-	watchTeams := normalizeSet(cfg.WatchedTeams)
-
-	if username != "" {
-		watchUsers[username] = struct{}{}
-	}
+	watchAuthors := normalizeSet(cfg.WatchedAuthors)
 
 	enriched := make([]EnrichedPR, len(raw))
 	for i, r := range raw {
-		author := strings.ToLower(r.PR.Author)
+		author := strings.ToLower(strings.TrimSpace(r.PR.Author))
 		hasRequestForMe := containsValue(r.ReviewRequestUsers, username)
-		hasRequestForWatch := containsAny(r.ReviewRequestUsers, watchUsers) || containsAny(r.ReviewRequestTeams, watchTeams)
 		latestMyReview := latestReviewStateByUser(r.Reviews, username)
 
 		enriched[i] = EnrichedPR{
-			PR:                           r.PR,
-			IsAuthoredByMe:               author == username,
-			HasOpenReviewRequestForMe:    hasRequestForMe,
-			HasOpenReviewRequestForWatch: hasRequestForWatch,
-			HasUnaddressedChanges:        r.PR.ReviewStatus == models.ReviewStatusChangesRequested,
-			IsApproved:                   r.PR.ReviewStatus == models.ReviewStatusApproved,
+			PR:                        r.PR,
+			IsAuthoredByMe:            author == username,
+			HasOpenReviewRequestForMe: hasRequestForMe,
+			IsAuthoredByWatched:       containsInSet(author, watchAuthors),
+			HasUnaddressedChanges:     r.PR.ReviewStatus == models.ReviewStatusChangesRequested,
+			IsApproved:                r.PR.ReviewStatus == models.ReviewStatusApproved,
 			NeedsReview: r.PR.ReviewStatus == models.ReviewStatusReviewRequired ||
 				r.PR.ReviewStatus == models.ReviewStatusNone,
 			MyLatestReviewState: latestMyReview,
@@ -218,18 +218,12 @@ func containsValue(values []string, needle string) bool {
 	return false
 }
 
-func containsAny(values []string, candidates map[string]struct{}) bool {
-	if len(candidates) == 0 {
+func containsInSet(value string, candidates map[string]struct{}) bool {
+	if value == "" || len(candidates) == 0 {
 		return false
 	}
-
-	for _, value := range values {
-		if _, ok := candidates[strings.ToLower(value)]; ok {
-			return true
-		}
-	}
-
-	return false
+	_, ok := candidates[value]
+	return ok
 }
 
 func sortPRsByRequestedAt(prs []models.PR) {

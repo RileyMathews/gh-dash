@@ -88,7 +88,13 @@ teams = ["acme/platform", "acme/backend"]
 team_members = ["alice", "bob"]
 ```
 
-Configured values are used for the "Team review requests" section.
+Configured values are used for team-watch sections by showing PRs authored by:
+- users in `watch.team_members`
+- members of teams in `watch.teams`
+
+The watched-author sections are split into:
+- `Team review requests`: watched-author PRs that are review-needed and have passing checks
+- `Team review requests (everything else)`: remaining watched-author PRs not covered above
 
 The dashboard currently uses these built-in sections:
 
@@ -99,6 +105,7 @@ The dashboard currently uses these built-in sections:
 - Waiting for reviews
 - Drafts
 - Waiting for author
+- Team review requests (everything else)
 
 ### Keyboard Shortcuts
 
