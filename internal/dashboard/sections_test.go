@@ -154,3 +154,258 @@ func TestDraftPRsOnlyAppearInDraftSection(t *testing.T) {
 		}
 	}
 }
+
+func TestLatestReviewStateByUser(t *testing.T) {
+	now := time.Date(2026, 2, 19, 12, 0, 0, 0, time.UTC)
+	earlier := now.Add(-1 * time.Hour)
+
+	tests := []struct {
+		name     string
+		reviews  []Review
+		username string
+		want     reviewState
+	}{
+		{
+			name:     "empty username returns none",
+			reviews:  []Review{},
+			username: "",
+			want:     reviewStateNone,
+		},
+		{
+			name:     "no reviews returns none",
+			reviews:  []Review{},
+			username: "alice",
+			want:     reviewStateNone,
+		},
+		{
+			name: "single approved review by user returns approved",
+			reviews: []Review{
+				{Author: "alice", State: "APPROVED", Submitted: now},
+			},
+			username: "alice",
+			want:     reviewStateApproved,
+		},
+		{
+			name: "single changes requested review by user returns changes requested",
+			reviews: []Review{
+				{Author: "alice", State: "CHANGES_REQUESTED", Submitted: now},
+			},
+			username: "alice",
+			want:     reviewStateChangesRequested,
+		},
+		{
+			name: "multiple reviews, latest is approved",
+			reviews: []Review{
+				{Author: "alice", State: "CHANGES_REQUESTED", Submitted: earlier},
+				{Author: "alice", State: "APPROVED", Submitted: now},
+			},
+			username: "alice",
+			want:     reviewStateApproved,
+		},
+		{
+			name: "multiple reviews, latest is changes requested",
+			reviews: []Review{
+				{Author: "alice", State: "APPROVED", Submitted: earlier},
+				{Author: "alice", State: "CHANGES_REQUESTED", Submitted: now},
+			},
+			username: "alice",
+			want:     reviewStateChangesRequested,
+		},
+		{
+			name: "reviews from other users ignored",
+			reviews: []Review{
+				{Author: "bob", State: "APPROVED", Submitted: now},
+				{Author: "charlie", State: "CHANGES_REQUESTED", Submitted: now},
+			},
+			username: "alice",
+			want:     reviewStateNone,
+		},
+		{
+			name: "case insensitive author matching",
+			reviews: []Review{
+				{Author: "Alice", State: "APPROVED", Submitted: now},
+			},
+			username: "alice",
+			want:     reviewStateApproved,
+		},
+		{
+			name: "case insensitive state matching",
+			reviews: []Review{
+				{Author: "alice", State: "approved", Submitted: now},
+			},
+			username: "alice",
+			want:     reviewStateApproved,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := latestReviewStateByUser(tt.reviews, tt.username)
+			if got != tt.want {
+				t.Errorf("latestReviewStateByUser() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestNormalizeSet(t *testing.T) {
+	tests := []struct {
+		name  string
+		input []string
+		want  map[string]struct{}
+	}{
+		{
+			name:  "nil input returns empty map",
+			input: nil,
+			want:  map[string]struct{}{},
+		},
+		{
+			name:  "empty slice returns empty map",
+			input: []string{},
+			want:  map[string]struct{}{},
+		},
+		{
+			name:  "empty strings are skipped",
+			input: []string{"alice", "", "bob", "  "},
+			want:  map[string]struct{}{"alice": {}, "bob": {}},
+		},
+		{
+			name:  "values are lowercased",
+			input: []string{"Alice", "BOB", "ChArLie"},
+			want:  map[string]struct{}{"alice": {}, "bob": {}, "charlie": {}},
+		},
+		{
+			name:  "values are trimmed",
+			input: []string{"  alice  ", "\tbob\t", " charlie "},
+			want:  map[string]struct{}{"alice": {}, "bob": {}, "charlie": {}},
+		},
+		{
+			name:  "deduplication case insensitive",
+			input: []string{"alice", "Alice", "ALICE", "bob", "Bob"},
+			want:  map[string]struct{}{"alice": {}, "bob": {}},
+		},
+		{
+			name:  "combined trimming and lowercasing",
+			input: []string{"  ALICE  ", "\tBOB\t", " ChArLie "},
+			want:  map[string]struct{}{"alice": {}, "bob": {}, "charlie": {}},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := normalizeSet(tt.input)
+			if len(got) != len(tt.want) {
+				t.Errorf("normalizeSet() length = %d, want %d", len(got), len(tt.want))
+			}
+			for key := range tt.want {
+				if _, ok := got[key]; !ok {
+					t.Errorf("normalizeSet() missing key %q", key)
+				}
+			}
+		})
+	}
+}
+
+func TestContainsValue(t *testing.T) {
+	tests := []struct {
+		name   string
+		values []string
+		needle string
+		want   bool
+	}{
+		{
+			name:   "empty needle returns false",
+			values: []string{"alice", "bob"},
+			needle: "",
+			want:   false,
+		},
+		{
+			name:   "empty values returns false",
+			values: []string{},
+			needle: "alice",
+			want:   false,
+		},
+		{
+			name:   "matching value returns true",
+			values: []string{"alice", "bob", "charlie"},
+			needle: "bob",
+			want:   true,
+		},
+		{
+			name:   "case insensitive matching",
+			values: []string{"Alice", "Bob", "Charlie"},
+			needle: "bob",
+			want:   true,
+		},
+		{
+			name:   "no match returns false",
+			values: []string{"alice", "bob", "charlie"},
+			needle: "dana",
+			want:   false,
+		},
+		{
+			name:   "case insensitive no match",
+			values: []string{"alice", "bob"},
+			needle: "DANA",
+			want:   false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := containsValue(tt.values, tt.needle)
+			if got != tt.want {
+				t.Errorf("containsValue() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestContainsInSet(t *testing.T) {
+	tests := []struct {
+		name       string
+		value      string
+		candidates map[string]struct{}
+		want       bool
+	}{
+		{
+			name:       "empty value returns false",
+			value:      "",
+			candidates: map[string]struct{}{"alice": {}, "bob": {}},
+			want:       false,
+		},
+		{
+			name:       "empty candidates returns false",
+			value:      "alice",
+			candidates: map[string]struct{}{},
+			want:       false,
+		},
+		{
+			name:       "matching value returns true",
+			value:      "bob",
+			candidates: map[string]struct{}{"alice": {}, "bob": {}, "charlie": {}},
+			want:       true,
+		},
+		{
+			name:       "no match returns false",
+			value:      "dana",
+			candidates: map[string]struct{}{"alice": {}, "bob": {}, "charlie": {}},
+			want:       false,
+		},
+		{
+			name:       "single candidate match",
+			value:      "alice",
+			candidates: map[string]struct{}{"alice": {}},
+			want:       true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := containsInSet(tt.value, tt.candidates)
+			if got != tt.want {
+				t.Errorf("containsInSet() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

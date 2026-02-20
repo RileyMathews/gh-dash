@@ -78,3 +78,49 @@ teams = ["platform"]
 		t.Fatal("Load() expected error for malformed team")
 	}
 }
+
+func TestNormalizeListNil(t *testing.T) {
+	result := normalizeList(nil)
+	if result != nil {
+		t.Fatalf("normalizeList(nil) = %v, want nil", result)
+	}
+}
+
+func TestNormalizeListEmpty(t *testing.T) {
+	result := normalizeList([]string{})
+	if result != nil {
+		t.Fatalf("normalizeList([]) = %v, want nil", result)
+	}
+}
+
+func TestNormalizeListWhitespaceFiltered(t *testing.T) {
+	input := []string{"  ", "", "\t", "valid"}
+	result := normalizeList(input)
+	if len(result) != 1 || result[0] != "valid" {
+		t.Fatalf("normalizeList() = %v, want [valid]", result)
+	}
+}
+
+func TestNormalizeListLowercasedAndTrimmed(t *testing.T) {
+	input := []string{"  HELLO  ", "WoRLd"}
+	result := normalizeList(input)
+	if len(result) != 2 || result[0] != "hello" || result[1] != "world" {
+		t.Fatalf("normalizeList() = %v, want [hello world]", result)
+	}
+}
+
+func TestNormalizeListDuplicatesRemoved(t *testing.T) {
+	input := []string{"Alice", "alice", "ALICE", "Bob", "bob"}
+	result := normalizeList(input)
+	if len(result) != 2 || result[0] != "alice" || result[1] != "bob" {
+		t.Fatalf("normalizeList() = %v, want [alice bob]", result)
+	}
+}
+
+func TestNormalizeListOrderPreserved(t *testing.T) {
+	input := []string{"Zebra", "Apple", "zebra", "Banana", "apple"}
+	result := normalizeList(input)
+	if len(result) != 3 || result[0] != "zebra" || result[1] != "apple" || result[2] != "banana" {
+		t.Fatalf("normalizeList() = %v, want [zebra apple banana]", result)
+	}
+}

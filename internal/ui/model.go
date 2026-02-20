@@ -138,7 +138,7 @@ func (m *Model) buildList() {
 
 // GetSelectedPR returns the currently selected PR, if any
 func (m Model) GetSelectedPR() *models.PR {
-	if countPRs(m.sections) == 0 {
+	if models.CountPRs(m.sections) == 0 {
 		return nil
 	}
 
@@ -159,15 +159,6 @@ func totalRows(sections []models.PRSection) int {
 	total := 0
 	for _, section := range sections {
 		total++
-		total += len(section.PRs)
-	}
-
-	return total
-}
-
-func countPRs(sections []models.PRSection) int {
-	total := 0
-	for _, section := range sections {
 		total += len(section.PRs)
 	}
 

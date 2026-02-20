@@ -3,6 +3,8 @@ package ui
 import (
 	"fmt"
 	"strings"
+
+	"github.com/riley/gh-dash/internal/models"
 )
 
 // View renders the TUI
@@ -19,7 +21,7 @@ func (m Model) View() string {
 		return renderLoading(m.spinner.View(), m.repo)
 	}
 
-	if countPRs(m.sections) == 0 {
+	if models.CountPRs(m.sections) == 0 {
 		return renderEmpty(m.repo)
 	}
 

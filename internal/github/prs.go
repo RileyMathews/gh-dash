@@ -1,7 +1,6 @@
 package github
 
 import (
-	"sort"
 	"strings"
 	"time"
 
@@ -9,38 +8,6 @@ import (
 	"github.com/riley/gh-dash/internal/models"
 	"github.com/shurcooL/githubv4"
 )
-
-// ProcessPRs converts the GraphQL response into a list of PR models.
-// PRs are sorted by earliest review request time, newest first.
-func ProcessPRs(result *QueryResult) []models.PR {
-	prs := make([]models.PR, 0, len(result.Search.Nodes))
-
-	for _, node := range result.Search.Nodes {
-		pr := node.PullRequest
-
-		// Find the earliest review request time
-		requestedAt := findEarliestReviewRequest(pr.TimelineItems.Nodes, pr.CreatedAt.Time)
-
-		prs = append(prs, models.PR{
-			Number:       int(pr.Number),
-			Title:        string(pr.Title),
-			URL:          string(pr.URL),
-			Repository:   string(pr.Repository.Owner.Login) + "/" + string(pr.Repository.Name),
-			RequestedAt:  requestedAt,
-			Author:       string(pr.Author.Login),
-			IsDraft:      bool(pr.IsDraft),
-			CIStatus:     convertCIStatus(pr.StatusCheckRollup),
-			ReviewStatus: convertReviewStatus(string(pr.ReviewDecision)),
-		})
-	}
-
-	// Sort by requested date, newest first
-	sort.Slice(prs, func(i, j int) bool {
-		return prs[i].RequestedAt.After(prs[j].RequestedAt)
-	})
-
-	return prs
-}
 
 // ExtractRawPRs converts the GraphQL response into normalized raw PR records for dashboard enrichment.
 func ExtractRawPRs(result *QueryResult) []dashboard.RawPR {

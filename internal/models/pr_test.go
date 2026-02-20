@@ -217,3 +217,75 @@ func TestRelativeTime(t *testing.T) {
 		t.Errorf("RelativeTime() returned suspiciously short result: %q", result)
 	}
 }
+
+func TestCountPRsNil(t *testing.T) {
+	result := CountPRs(nil)
+	if result != 0 {
+		t.Fatalf("CountPRs(nil) = %d, want 0", result)
+	}
+}
+
+func TestCountPRsEmpty(t *testing.T) {
+	result := CountPRs([]PRSection{})
+	if result != 0 {
+		t.Fatalf("CountPRs([]) = %d, want 0", result)
+	}
+}
+
+func TestCountPRsNoContent(t *testing.T) {
+	sections := []PRSection{
+		{Name: "Section1", PRs: []PR{}},
+		{Name: "Section2", PRs: []PR{}},
+	}
+	result := CountPRs(sections)
+	if result != 0 {
+		t.Fatalf("CountPRs() with empty sections = %d, want 0", result)
+	}
+}
+
+func TestCountPRsSingleSection(t *testing.T) {
+	sections := []PRSection{
+		{
+			Name: "Needs Review",
+			PRs: []PR{
+				{Number: 1, Title: "PR1"},
+				{Number: 2, Title: "PR2"},
+				{Number: 3, Title: "PR3"},
+			},
+		},
+	}
+	result := CountPRs(sections)
+	if result != 3 {
+		t.Fatalf("CountPRs() = %d, want 3", result)
+	}
+}
+
+func TestCountPRsMultipleSections(t *testing.T) {
+	sections := []PRSection{
+		{
+			Name: "Needs Review",
+			PRs: []PR{
+				{Number: 1, Title: "PR1"},
+				{Number: 2, Title: "PR2"},
+			},
+		},
+		{
+			Name: "Approved",
+			PRs: []PR{
+				{Number: 3, Title: "PR3"},
+			},
+		},
+		{
+			Name: "Drafts",
+			PRs: []PR{
+				{Number: 4, Title: "PR4"},
+				{Number: 5, Title: "PR5"},
+				{Number: 6, Title: "PR6"},
+			},
+		},
+	}
+	result := CountPRs(sections)
+	if result != 6 {
+		t.Fatalf("CountPRs() = %d, want 6", result)
+	}
+}

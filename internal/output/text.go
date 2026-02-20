@@ -15,7 +15,7 @@ func RenderNow(sections []models.PRSection, username, repo string) string {
 
 // Render renders pull requests in a plain-text format for terminal output.
 func Render(sections []models.PRSection, username, repo string, now time.Time) string {
-	if countPRs(sections) == 0 {
+	if models.CountPRs(sections) == 0 {
 		return "No pull requests matched your configured sections\n"
 	}
 
@@ -56,15 +56,6 @@ func Render(sections []models.PRSection, username, repo string, now time.Time) s
 	}
 
 	return b.String()
-}
-
-func countPRs(sections []models.PRSection) int {
-	total := 0
-	for _, section := range sections {
-		total += len(section.PRs)
-	}
-
-	return total
 }
 
 func formatCIStatus(status models.CIStatus) string {

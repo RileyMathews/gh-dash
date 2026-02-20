@@ -17,9 +17,7 @@ func NewDummyProvider() *DummyProvider {
 }
 
 // GetPRs returns sample pull request data grouped by opinionated dashboard sections.
-func (p *DummyProvider) GetPRs(ctx context.Context, cfg DashboardConfig) ([]models.PRSection, string, error) {
-	_ = ctx
-
+func (p *DummyProvider) GetPRs(_ context.Context, cfg DashboardConfig) ([]models.PRSection, string, error) {
 	now := time.Now()
 	username := "demo-user"
 
