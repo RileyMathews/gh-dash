@@ -171,7 +171,7 @@ func (m *Model) initializeCollapsedSections() {
 			continue
 		}
 
-		m.collapsedSections[section.Name] = section.Name == "Team review requests (everything else)"
+		m.collapsedSections[section.Name] = section.Name == "Team review requests (not ready)"
 	}
 }
 

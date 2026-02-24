@@ -21,10 +21,10 @@ func TestBuildSectionsAssignsExpectedBuckets(t *testing.T) {
 		{ // Approved
 			PR: models.PR{Number: 3, URL: "u3", Author: "me", ReviewStatus: models.ReviewStatusApproved, RequestedAt: now},
 		},
-		{ // Team review requests
+		{ // Team review requests (ready)
 			PR: models.PR{Number: 4, URL: "u4", Author: "bob", ReviewStatus: models.ReviewStatusReviewRequired, CIStatus: models.CIStatusPassing, RequestedAt: now},
 		},
-		{ // Team review requests (everything else)
+		{ // Team review requests (not ready)
 			PR: models.PR{Number: 8, URL: "u8", Author: "dana", ReviewStatus: models.ReviewStatusReviewRequired, CIStatus: models.CIStatusFailing, RequestedAt: now},
 		},
 		{ // Waiting for reviews
@@ -50,14 +50,14 @@ func TestBuildSectionsAssignsExpectedBuckets(t *testing.T) {
 	})
 
 	expectedCounts := map[string]int{
-		"Needs my review":                        1,
-		"Returned to me":                         1,
-		"Approved":                               1,
-		"Team review requests":                   1,
-		"Waiting for reviews":                    1,
-		"Drafts":                                 1,
-		"Waiting for author":                     1,
-		"Team review requests (everything else)": 1,
+		"Needs my review":                  1,
+		"Returned to me":                   1,
+		"Approved":                         1,
+		"Team review requests (ready)":     1,
+		"Waiting for reviews":              1,
+		"Drafts":                           1,
+		"Waiting for author":               1,
+		"Team review requests (not ready)": 1,
 	}
 
 	for _, section := range sections {
@@ -79,16 +79,16 @@ func TestTeamReviewRequestsExcludeMyPRs(t *testing.T) {
 	sections := BuildSections(raw, Config{Username: "me", WatchedAuthors: []string{"me"}})
 
 	for _, section := range sections {
-		if section.Name == "Team review requests" && len(section.PRs) != 0 {
+		if section.Name == "Team review requests (ready)" && len(section.PRs) != 0 {
 			t.Fatal("team review requests should exclude PRs authored by me")
 		}
-		if section.Name == "Team review requests (everything else)" && len(section.PRs) != 0 {
-			t.Fatal("team review requests (everything else) should exclude PRs authored by me")
+		if section.Name == "Team review requests (not ready)" && len(section.PRs) != 0 {
+			t.Fatal("team review requests (not ready) should exclude PRs authored by me")
 		}
 	}
 }
 
-func TestTeamReviewRequestsEverythingElseIsLastSection(t *testing.T) {
+func TestTeamReviewRequestsNotReadyIsLastSection(t *testing.T) {
 	sections := BuildSections(nil, Config{})
 
 	if len(sections) == 0 {
@@ -96,7 +96,7 @@ func TestTeamReviewRequestsEverythingElseIsLastSection(t *testing.T) {
 	}
 
 	last := sections[len(sections)-1]
-	if last.Name != "Team review requests (everything else)" {
+	if last.Name != "Team review requests (not ready)" {
 		t.Fatalf("last section mismatch: got %q", last.Name)
 	}
 }
@@ -207,9 +207,9 @@ func TestWaitingForAuthorIncludesCommentedByMeWhenNotRerequested(t *testing.T) {
 			if len(section.PRs) != 1 {
 				t.Fatalf("waiting for author count mismatch: got %d want 1", len(section.PRs))
 			}
-		case "Team review requests (everything else)":
+		case "Team review requests (not ready)":
 			if len(section.PRs) != 0 {
-				t.Fatalf("team review requests (everything else) should exclude PR already reviewed by me: got %d", len(section.PRs))
+				t.Fatalf("team review requests (not ready) should exclude PR already reviewed by me: got %d", len(section.PRs))
 			}
 		}
 	}
