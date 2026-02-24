@@ -42,6 +42,7 @@ type EnrichedPR struct {
 	PR                        models.PR
 	IsAuthoredByMe            bool
 	HasOpenReviewRequestForMe bool
+	HasReviewedByMe           bool
 	IsAuthoredByWatched       bool
 	HasUnaddressedChanges     bool
 	IsApproved                bool
@@ -125,7 +126,7 @@ func newSections() []sectionDef {
 			match: func(pr EnrichedPR) bool {
 				return !pr.IsAuthoredByMe && !pr.PR.IsDraft &&
 					(pr.HasOpenReviewRequestForMe ||
-						(pr.MyLatestReviewState == reviewStateApproved && !pr.HasOpenReviewRequestForMe))
+						(pr.HasReviewedByMe && !pr.HasOpenReviewRequestForMe))
 			},
 		},
 		{
@@ -145,12 +146,14 @@ func enrich(raw []RawPR, cfg Config) []EnrichedPR {
 	for i, r := range raw {
 		author := strings.ToLower(strings.TrimSpace(r.PR.Author))
 		hasRequestForMe := containsValue(r.ReviewRequestUsers, username)
+		hasReviewedByMe := hasReviewByUser(r.Reviews, username)
 		latestMyReview := latestReviewStateByUser(r.Reviews, username)
 
 		enriched[i] = EnrichedPR{
 			PR:                        r.PR,
 			IsAuthoredByMe:            author == username,
 			HasOpenReviewRequestForMe: hasRequestForMe,
+			HasReviewedByMe:           hasReviewedByMe,
 			IsAuthoredByWatched:       containsInSet(author, watchAuthors),
 			HasUnaddressedChanges:     r.PR.ReviewStatus == models.ReviewStatusChangesRequested,
 			IsApproved:                r.PR.ReviewStatus == models.ReviewStatusApproved,
@@ -191,6 +194,20 @@ func latestReviewStateByUser(reviews []Review, username string) reviewState {
 	}
 
 	return latest
+}
+
+func hasReviewByUser(reviews []Review, username string) bool {
+	if username == "" {
+		return false
+	}
+
+	for _, review := range reviews {
+		if strings.ToLower(review.Author) == username {
+			return true
+		}
+	}
+
+	return false
 }
 
 func normalizeSet(values []string) map[string]struct{} {
