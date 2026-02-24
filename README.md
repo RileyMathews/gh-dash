@@ -93,19 +93,19 @@ Configured values are used for team-watch sections by showing PRs authored by:
 - members of teams in `watch.teams`
 
 The watched-author sections are split into:
-- `Team review requests`: watched-author PRs that are review-needed and have passing checks
-- `Team review requests (everything else)`: remaining watched-author PRs not covered above
+- `Team review requests (ready)`: watched-author PRs that are review-needed and have passing checks
+- `Team review requests (not ready)`: remaining watched-author PRs not covered above
 
 The dashboard currently uses these built-in sections:
 
 - Needs my review
 - Returned to me
 - Approved
-- Team review requests
+- Team review requests (ready)
 - Waiting for reviews
 - Drafts
 - Waiting for author
-- Team review requests (everything else)
+- Team review requests (not ready)
 
 ### Keyboard Shortcuts
 
