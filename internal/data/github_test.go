@@ -1,6 +1,7 @@
 package data
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/riley/gh-dash/internal/dashboard"
@@ -10,21 +11,22 @@ import (
 func TestBuildCoarseQueriesIncludesWatchedAuthors(t *testing.T) {
 	queries := buildCoarseQueries([]string{"alice", "bob"})
 
-	expected := map[string]bool{
-		"type:pr state:open review-requested:@me": true,
-		"type:pr state:open author:@me":           true,
-		"type:pr state:open reviewed-by:@me":      true,
-		"type:pr state:open author:alice":         true,
-		"type:pr state:open author:bob":           true,
+	if len(queries) != 1 {
+		t.Fatalf("query count mismatch: got %d want 1", len(queries))
 	}
 
-	if len(queries) != len(expected) {
-		t.Fatalf("query count mismatch: got %d want %d", len(queries), len(expected))
+	query := queries[0]
+	expectedTerms := []string{
+		"review-requested:@me",
+		"author:@me",
+		"reviewed-by:@me",
+		"author:alice",
+		"author:bob",
 	}
 
-	for _, query := range queries {
-		if !expected[query] {
-			t.Fatalf("unexpected query %q", query)
+	for _, term := range expectedTerms {
+		if !strings.Contains(query, term) {
+			t.Fatalf("query %q does not contain %q", query, term)
 		}
 	}
 }
@@ -32,15 +34,59 @@ func TestBuildCoarseQueriesIncludesWatchedAuthors(t *testing.T) {
 func TestBuildCoarseQueriesDeduplicatesWatchedAuthors(t *testing.T) {
 	queries := buildCoarseQueries([]string{"alice", "alice"})
 
-	count := 0
+	if len(queries) != 1 {
+		t.Fatalf("query count mismatch: got %d want 1", len(queries))
+	}
+
+	if strings.Count(queries[0], "author:alice") != 1 {
+		t.Fatalf("author query dedupe mismatch in %q", queries[0])
+	}
+}
+
+func TestBuildSearchQueriesChunksByLength(t *testing.T) {
+	terms := []string{
+		"review-requested:@me",
+		"author:@me",
+		"reviewed-by:@me",
+		"author:alice",
+		"author:bob",
+		"author:charlie",
+		"author:dana",
+		"author:eve",
+		"author:frank",
+		"author:grace",
+		"author:heidi",
+		"author:ivan",
+		"author:judy",
+		"author:mallory",
+		"author:oscar",
+		"author:peggy",
+		"author:trent",
+		"author:victor",
+	}
+
+	queries := buildSearchQueries(terms)
+
+	if len(queries) < 2 {
+		t.Fatalf("expected chunked queries, got %d: %v", len(queries), queries)
+	}
+
+	found := make(map[string]int)
 	for _, query := range queries {
-		if query == "type:pr state:open author:alice" {
-			count++
+		if len(query) > maxSearchQueryLength {
+			t.Fatalf("query exceeds max length (%d): %q", len(query), query)
+		}
+		for _, term := range terms {
+			if strings.Contains(query, term) {
+				found[term]++
+			}
 		}
 	}
 
-	if count != 1 {
-		t.Fatalf("author query dedupe mismatch: got %d want 1", count)
+	for _, term := range terms {
+		if found[term] != 1 {
+			t.Fatalf("term %q expected once, got %d", term, found[term])
+		}
 	}
 }
 

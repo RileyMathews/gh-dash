@@ -11,6 +11,8 @@ import (
 	"github.com/riley/gh-dash/internal/models"
 )
 
+const maxSearchQueryLength = 256
+
 // GitHubProvider fetches pull request data from the GitHub API
 type GitHubProvider struct {
 	client *github.Client
@@ -76,17 +78,69 @@ func (p *GitHubProvider) GetPRs(ctx context.Context, cfg DashboardConfig) ([]mod
 }
 
 func buildCoarseQueries(watchedAuthors []string) []string {
-	queries := []string{
-		"type:pr state:open review-requested:@me",
-		"type:pr state:open author:@me",
-		"type:pr state:open reviewed-by:@me",
+	terms := []string{
+		"review-requested:@me",
+		"author:@me",
+		"reviewed-by:@me",
 	}
 
 	for _, author := range watchedAuthors {
-		queries = append(queries, "type:pr state:open author:"+author)
+		normalized := strings.ToLower(strings.TrimSpace(author))
+		if normalized == "" {
+			continue
+		}
+
+		terms = append(terms, "author:"+normalized)
 	}
 
-	return uniqueQueries(queries)
+	return buildSearchQueries(uniqueQueries(terms))
+}
+
+func buildSearchQueries(terms []string) []string {
+	if len(terms) == 0 {
+		return nil
+	}
+
+	prefix := "type:pr state:open"
+	maxTermLength := maxSearchQueryLength - len(prefix) - len(" ()")
+	if maxTermLength < 1 {
+		queries := make([]string, 0, len(terms))
+		for _, term := range terms {
+			queries = append(queries, prefix+" "+term)
+		}
+		return queries
+	}
+
+	queries := make([]string, 0, 1)
+	currentTerms := make([]string, 0, len(terms))
+	currentLength := 0
+
+	for _, term := range terms {
+		termLength := len(term)
+		if currentLength == 0 {
+			currentTerms = append(currentTerms, term)
+			currentLength = termLength
+			continue
+		}
+
+		nextLength := currentLength + len(" OR ") + termLength
+		if nextLength > maxTermLength {
+			queries = append(queries, prefix+" ("+strings.Join(currentTerms, " OR ")+")")
+			currentTerms = currentTerms[:0]
+			currentTerms = append(currentTerms, term)
+			currentLength = termLength
+			continue
+		}
+
+		currentTerms = append(currentTerms, term)
+		currentLength = nextLength
+	}
+
+	if len(currentTerms) > 0 {
+		queries = append(queries, prefix+" ("+strings.Join(currentTerms, " OR ")+")")
+	}
+
+	return queries
 }
 
 func (p *GitHubProvider) resolveWatchedAuthors(ctx context.Context, cfg DashboardConfig) ([]string, error) {
