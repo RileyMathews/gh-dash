@@ -101,6 +101,38 @@ func TestTeamReviewRequestsNotReadyIsLastSection(t *testing.T) {
 	}
 }
 
+func TestTeamReviewRequestsReadinessDependsOnFailingChecksOnly(t *testing.T) {
+	raw := []RawPR{
+		{
+			PR: models.PR{Number: 15, URL: "u15", Author: "alice", ReviewStatus: models.ReviewStatusReviewRequired, CIStatus: models.CIStatusPassing},
+		},
+		{
+			PR: models.PR{Number: 16, URL: "u16", Author: "alice", ReviewStatus: models.ReviewStatusReviewRequired, CIStatus: models.CIStatusPending},
+		},
+		{
+			PR: models.PR{Number: 17, URL: "u17", Author: "alice", ReviewStatus: models.ReviewStatusReviewRequired, CIStatus: models.CIStatusNone},
+		},
+		{
+			PR: models.PR{Number: 18, URL: "u18", Author: "alice", ReviewStatus: models.ReviewStatusReviewRequired, CIStatus: models.CIStatusFailing},
+		},
+	}
+
+	sections := BuildSections(raw, Config{Username: "me", WatchedAuthors: []string{"alice"}})
+
+	for _, section := range sections {
+		switch section.Name {
+		case "Team review requests (ready)":
+			if len(section.PRs) != 3 {
+				t.Fatalf("team review requests (ready) count mismatch: got %d want 3", len(section.PRs))
+			}
+		case "Team review requests (not ready)":
+			if len(section.PRs) != 1 {
+				t.Fatalf("team review requests (not ready) count mismatch: got %d want 1", len(section.PRs))
+			}
+		}
+	}
+}
+
 func TestNeedsMyReviewExcludesDrafts(t *testing.T) {
 	raw := []RawPR{{
 		PR: models.PR{
