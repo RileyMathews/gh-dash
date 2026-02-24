@@ -30,6 +30,16 @@ func (p *GitHubProvider) GetPRs(ctx context.Context, cfg DashboardConfig) ([]mod
 		return nil, "", err
 	}
 
+	viewerOrganizations, err := p.client.QueryViewerOrganizations(ctx)
+	if err != nil {
+		return nil, "", fmt.Errorf("fetch viewer organizations: %w", err)
+	}
+
+	organizationSet := buildLookupSet(viewerOrganizations)
+	if len(organizationSet) == 0 {
+		return nil, "", nil
+	}
+
 	queries := buildCoarseQueries(watchedAuthors)
 	if len(queries) == 0 {
 		return nil, "", nil
@@ -49,6 +59,9 @@ func (p *GitHubProvider) GetPRs(ctx context.Context, cfg DashboardConfig) ([]mod
 		}
 
 		for _, pr := range github.ExtractRawPRs(result) {
+			if !isInOrganizations(pr.PR.Repository, organizationSet) {
+				continue
+			}
 			rawByURL[pr.PR.URL] = pr
 		}
 	}
@@ -141,4 +154,28 @@ func mapValues(m map[string]dashboard.RawPR) []dashboard.RawPR {
 	}
 
 	return result
+}
+
+func buildLookupSet(values []string) map[string]struct{} {
+	set := make(map[string]struct{}, len(values))
+	for _, value := range values {
+		normalized := strings.ToLower(strings.TrimSpace(value))
+		if normalized == "" {
+			continue
+		}
+
+		set[normalized] = struct{}{}
+	}
+
+	return set
+}
+
+func isInOrganizations(repository string, organizations map[string]struct{}) bool {
+	owner, _, found := strings.Cut(strings.ToLower(strings.TrimSpace(repository)), "/")
+	if !found || owner == "" {
+		return false
+	}
+
+	_, ok := organizations[owner]
+	return ok
 }

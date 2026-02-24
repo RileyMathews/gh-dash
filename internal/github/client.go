@@ -111,3 +111,36 @@ func (c *Client) QueryTeamMembers(ctx context.Context, team string) ([]string, e
 
 	return members, nil
 }
+
+// QueryViewerOrganizations fetches the organizations the current viewer belongs to.
+func (c *Client) QueryViewerOrganizations(ctx context.Context) ([]string, error) {
+	organizations := make([]string, 0, 100)
+	var cursor *githubv4.String
+
+	for {
+		var query ViewerOrganizationsQueryResult
+		variables := map[string]interface{}{
+			"cursor": cursor,
+		}
+
+		if err := c.client.Query(ctx, &query, variables); err != nil {
+			return nil, err
+		}
+
+		for _, node := range query.Viewer.Organizations.Nodes {
+			if node.Login != "" {
+				organizations = append(organizations, string(node.Login))
+			}
+		}
+
+		page := query.Viewer.Organizations.PageInfo
+		if !bool(page.HasNextPage) {
+			break
+		}
+
+		next := githubv4.String(page.EndCursor)
+		cursor = &next
+	}
+
+	return organizations, nil
+}
