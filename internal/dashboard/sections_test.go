@@ -34,7 +34,8 @@ func TestBuildSectionsAssignsExpectedBuckets(t *testing.T) {
 			PR: models.PR{Number: 6, URL: "u6", Author: "me", IsDraft: true, ReviewStatus: models.ReviewStatusNone, RequestedAt: now},
 		},
 		{ // Waiting for author
-			PR: models.PR{Number: 7, URL: "u7", Author: "charlie", ReviewStatus: models.ReviewStatusChangesRequested, RequestedAt: now},
+			PR:                 models.PR{Number: 7, URL: "u7", Author: "charlie", ReviewStatus: models.ReviewStatusChangesRequested, RequestedAt: now},
+			ReviewRequestUsers: []string{"me"},
 			Reviews: []Review{{
 				Author:    "me",
 				State:     "CHANGES_REQUESTED",
@@ -117,6 +118,67 @@ func TestNeedsMyReviewExcludesDrafts(t *testing.T) {
 	for _, section := range sections {
 		if section.Name == "Needs my review" && len(section.PRs) != 0 {
 			t.Fatal("needs my review should exclude draft PRs")
+		}
+	}
+}
+
+func TestWaitingForAuthorIncludesApprovedByMeWhenNotRerequested(t *testing.T) {
+	raw := []RawPR{{
+		PR: models.PR{
+			Number:       12,
+			URL:          "u12",
+			Author:       "alice",
+			ReviewStatus: models.ReviewStatusApproved,
+		},
+		Reviews: []Review{{
+			Author:    "me",
+			State:     "APPROVED",
+			Submitted: time.Now(),
+		}},
+	}}
+
+	sections := BuildSections(raw, Config{Username: "me"})
+
+	for _, section := range sections {
+		if section.Name == "Waiting for author" {
+			if len(section.PRs) != 1 {
+				t.Fatalf("waiting for author count mismatch: got %d want 1", len(section.PRs))
+			}
+			return
+		}
+	}
+
+	t.Fatal("waiting for author section not found")
+}
+
+func TestApprovedPRRerequestedToMeStaysInNeedsMyReview(t *testing.T) {
+	raw := []RawPR{{
+		PR: models.PR{
+			Number:       13,
+			URL:          "u13",
+			Author:       "alice",
+			ReviewStatus: models.ReviewStatusReviewRequired,
+		},
+		ReviewRequestUsers: []string{"me"},
+		Reviews: []Review{{
+			Author:    "me",
+			State:     "APPROVED",
+			Submitted: time.Now(),
+		}},
+	}}
+
+	sections := BuildSections(raw, Config{Username: "me"})
+
+	for _, section := range sections {
+		switch section.Name {
+		case "Needs my review":
+			if len(section.PRs) != 1 {
+				t.Fatalf("needs my review count mismatch: got %d want 1", len(section.PRs))
+			}
+		case "Waiting for author":
+			if len(section.PRs) != 0 {
+				t.Fatalf("waiting for author should be empty when rerequested: got %d", len(section.PRs))
+			}
 		}
 	}
 }

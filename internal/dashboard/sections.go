@@ -123,7 +123,9 @@ func newSections() []sectionDef {
 		{
 			name: "Waiting for author",
 			match: func(pr EnrichedPR) bool {
-				return !pr.IsAuthoredByMe && !pr.PR.IsDraft && pr.HasUnaddressedChanges && pr.MyLatestReviewState == reviewStateChangesRequested
+				return !pr.IsAuthoredByMe && !pr.PR.IsDraft &&
+					(pr.HasOpenReviewRequestForMe ||
+						(pr.MyLatestReviewState == reviewStateApproved && !pr.HasOpenReviewRequestForMe))
 			},
 		},
 		{
