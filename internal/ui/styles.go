@@ -25,6 +25,18 @@ var (
 			Foreground(lipgloss.Color("245")).
 			Padding(1, 2)
 
+	sectionHeaderStyle = lipgloss.NewStyle().
+				Foreground(lipgloss.Color("252"))
+
+	sectionHeaderSelectedStyle = lipgloss.NewStyle().
+					Foreground(lipgloss.Color("255"))
+
+	sectionHeaderEmptyStyle = lipgloss.NewStyle().
+				Foreground(lipgloss.Color("240"))
+
+	sectionHeaderEmptySelectedStyle = lipgloss.NewStyle().
+					Foreground(lipgloss.Color("245"))
+
 	// Status indicator styles
 	statusPassStyle = lipgloss.NewStyle().
 			Foreground(lipgloss.Color("2")) // Green

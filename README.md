@@ -110,6 +110,7 @@ The dashboard currently uses these built-in sections:
 ### Keyboard Shortcuts
 
 - `↑/↓` or `j/k` - Navigate through PR list
+- `Space` - Toggle selected section expanded/collapsed
 - `Enter` - Open selected PR in browser
 - `r` - Refresh pull requests
 - `q` or `Ctrl+C` - Quit

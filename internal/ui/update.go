@@ -25,6 +25,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.quitting = true
 			return m, tea.Quit
 
+		case " ", "space":
+			if m.toggleSelectedSection() {
+				return m, nil
+			}
+			return m, nil
+
 		case "r":
 			if m.fetchCmd == nil {
 				return m, nil
@@ -46,6 +52,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.loading = false
 		m.sections = msg.Sections
 		m.username = msg.Username
+		m.initializeCollapsedSections()
 		m.buildList()
 		return m, nil
 

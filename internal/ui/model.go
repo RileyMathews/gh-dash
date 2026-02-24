@@ -24,26 +24,34 @@ type PRsErrorMsg struct {
 
 // Model represents the TUI state
 type Model struct {
-	list     list.Model
-	spinner  spinner.Model
-	sections []models.PRSection
-	username string
-	repo     string
-	err      error
-	quitting bool
-	loading  bool
-	fetchCmd tea.Cmd
-	width    int
-	height   int
+	list              list.Model
+	spinner           spinner.Model
+	sections          []models.PRSection
+	collapsedSections map[string]bool
+	username          string
+	repo              string
+	err               error
+	quitting          bool
+	loading           bool
+	fetchCmd          tea.Cmd
+	width             int
+	height            int
 }
 
 type sectionHeaderItem struct {
-	name  string
-	count int
+	name      string
+	count     int
+	collapsed bool
+	isEmpty   bool
 }
 
 func (i sectionHeaderItem) Title() string {
-	return fmt.Sprintf("[%s] (%d)", i.name, i.count)
+	state := "-"
+	if i.collapsed {
+		state = "+"
+	}
+
+	return fmt.Sprintf("[%s] %s (%d)", state, i.name, i.count)
 }
 
 func (i sectionHeaderItem) Description() string {
@@ -107,9 +115,20 @@ func (m Model) Init() tea.Cmd {
 }
 
 func (m *Model) buildList() {
-	items := make([]list.Item, 0, totalRows(m.sections))
+	items := make([]list.Item, 0, totalRows(m.sections, m.collapsedSections))
 	for _, section := range m.sections {
-		items = append(items, sectionHeaderItem{name: section.Name, count: len(section.PRs)})
+		collapsed := m.isSectionCollapsed(section.Name)
+		items = append(items, sectionHeaderItem{
+			name:      section.Name,
+			count:     len(section.PRs),
+			collapsed: collapsed,
+			isEmpty:   len(section.PRs) == 0,
+		})
+
+		if collapsed {
+			continue
+		}
+
 		for _, pr := range section.PRs {
 			items = append(items, sectionPRItem{sectionName: section.Name, pr: pr})
 		}
@@ -120,13 +139,19 @@ func (m *Model) buildList() {
 	delegate.Styles.SelectedDesc = delegate.Styles.SelectedDesc.Foreground(lipgloss.Color("250")).Bold(false)
 	delegate.Styles.NormalTitle = delegate.Styles.NormalTitle.Foreground(lipgloss.Color("255")).Bold(false)
 	delegate.Styles.NormalDesc = delegate.Styles.NormalDesc.Foreground(lipgloss.Color("245")).Bold(false)
+	delegate.Styles.NormalTitle = delegate.Styles.NormalTitle.UnsetBackground()
+	delegate.Styles.SelectedTitle = delegate.Styles.SelectedTitle.UnsetBackground()
+	delegate.Styles.NormalDesc = delegate.Styles.NormalDesc.UnsetBackground()
+	delegate.Styles.SelectedDesc = delegate.Styles.SelectedDesc.UnsetBackground()
 
-	l := list.New(items, delegate, 0, 0)
+	l := list.New(items, sectionListDelegate{prDelegate: delegate}, 0, 0)
 	l.Title = "Pull Requests Awaiting Review"
 	l.SetShowStatusBar(false)
 	l.SetFilteringEnabled(false)
 	l.SetShowHelp(false)
 	l.Styles.Title = l.Styles.Title.Foreground(lipgloss.Color("255")).Bold(false).Background(lipgloss.Color("")).UnsetBackground()
+	l.Styles.PaginationStyle = l.Styles.PaginationStyle.Foreground(lipgloss.Color("245"))
+	l.Styles.HelpStyle = l.Styles.HelpStyle.Foreground(lipgloss.Color("245"))
 
 	if m.width > 0 && m.height > 0 {
 		h, v := headerStyle.GetFrameSize()
@@ -134,6 +159,52 @@ func (m *Model) buildList() {
 	}
 
 	m.list = l
+}
+
+func (m *Model) initializeCollapsedSections() {
+	if m.collapsedSections == nil {
+		m.collapsedSections = make(map[string]bool, len(m.sections))
+	}
+
+	for _, section := range m.sections {
+		if _, exists := m.collapsedSections[section.Name]; exists {
+			continue
+		}
+
+		m.collapsedSections[section.Name] = section.Name == "Team review requests (everything else)"
+	}
+}
+
+func (m Model) isSectionCollapsed(sectionName string) bool {
+	if m.collapsedSections == nil {
+		return false
+	}
+
+	return m.collapsedSections[sectionName]
+}
+
+func (m *Model) toggleSelectedSection() bool {
+	selected := m.list.SelectedItem()
+	header, ok := selected.(sectionHeaderItem)
+	if !ok {
+		return false
+	}
+
+	m.collapsedSections[header.name] = !m.isSectionCollapsed(header.name)
+	currentIndex := m.list.Index()
+	m.buildList()
+
+	lastIndex := len(m.list.Items()) - 1
+	if lastIndex < 0 {
+		return true
+	}
+
+	if currentIndex > lastIndex {
+		currentIndex = lastIndex
+	}
+	m.list.Select(currentIndex)
+
+	return true
 }
 
 // GetSelectedPR returns the currently selected PR, if any
@@ -155,10 +226,13 @@ func (m Model) GetSelectedPR() *models.PR {
 	return &item.pr
 }
 
-func totalRows(sections []models.PRSection) int {
+func totalRows(sections []models.PRSection, collapsedSections map[string]bool) int {
 	total := 0
 	for _, section := range sections {
 		total++
+		if collapsedSections[section.Name] {
+			continue
+		}
 		total += len(section.PRs)
 	}
 
