@@ -89,3 +89,18 @@ type TeamMembersQueryResult struct {
 		} `graphql:"team(slug: $teamSlug)"`
 	} `graphql:"organization(login: $orgLogin)"`
 }
+
+// ViewerOrganizationsQueryResult represents the GraphQL response for viewer org memberships.
+type ViewerOrganizationsQueryResult struct {
+	Viewer struct {
+		Organizations struct {
+			Nodes []struct {
+				Login githubv4.String
+			} `graphql:"nodes"`
+			PageInfo struct {
+				HasNextPage githubv4.Boolean
+				EndCursor   githubv4.String
+			} `graphql:"pageInfo"`
+		} `graphql:"organizations(first: 100, after: $cursor)"`
+	}
+}

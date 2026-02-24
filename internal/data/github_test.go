@@ -187,3 +187,75 @@ func TestMapValues(t *testing.T) {
 		})
 	}
 }
+
+func TestBuildLookupSet(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    []string
+		expected map[string]struct{}
+	}{
+		{
+			name:     "nil input",
+			input:    nil,
+			expected: map[string]struct{}{},
+		},
+		{
+			name:     "empty input",
+			input:    []string{},
+			expected: map[string]struct{}{},
+		},
+		{
+			name:  "normalizes values",
+			input: []string{"  CADBOT ", "alice", "ALICE", ""},
+			expected: map[string]struct{}{
+				"cadbot": {},
+				"alice":  {},
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result := buildLookupSet(tt.input)
+
+			if len(result) != len(tt.expected) {
+				t.Fatalf("length mismatch: got %d want %d", len(result), len(tt.expected))
+			}
+
+			for key := range tt.expected {
+				if _, ok := result[key]; !ok {
+					t.Fatalf("missing key %q", key)
+				}
+			}
+		})
+	}
+}
+
+func TestIsInOrganizations(t *testing.T) {
+	organizations := map[string]struct{}{
+		"cadbot":  {},
+		"my-org":  {},
+		"another": {},
+	}
+
+	tests := []struct {
+		name       string
+		repository string
+		expected   bool
+	}{
+		{name: "matches organization owner", repository: "cadbot/gh-dash", expected: true},
+		{name: "matches organization owner case insensitive", repository: "My-Org/repo", expected: true},
+		{name: "does not match personal owner", repository: "mobot11/repo", expected: false},
+		{name: "invalid repository format", repository: "missing-slash", expected: false},
+		{name: "empty repository", repository: "", expected: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			result := isInOrganizations(tt.repository, organizations)
+			if result != tt.expected {
+				t.Fatalf("isInOrganizations(%q) = %v, want %v", tt.repository, result, tt.expected)
+			}
+		})
+	}
+}
