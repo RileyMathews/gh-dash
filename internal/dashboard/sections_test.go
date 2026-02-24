@@ -247,6 +247,38 @@ func TestWaitingForAuthorIncludesCommentedByMeWhenNotRerequested(t *testing.T) {
 	}
 }
 
+func TestTeamReviewRequestsReadyExcludesPRAlreadyReviewedByMe(t *testing.T) {
+	raw := []RawPR{{
+		PR: models.PR{
+			Number:       19,
+			URL:          "u19",
+			Author:       "alice",
+			ReviewStatus: models.ReviewStatusReviewRequired,
+			CIStatus:     models.CIStatusPassing,
+		},
+		Reviews: []Review{{
+			Author:    "me",
+			State:     "APPROVED",
+			Submitted: time.Now(),
+		}},
+	}}
+
+	sections := BuildSections(raw, Config{Username: "me", WatchedAuthors: []string{"alice"}})
+
+	for _, section := range sections {
+		switch section.Name {
+		case "Waiting for author":
+			if len(section.PRs) != 1 {
+				t.Fatalf("waiting for author count mismatch: got %d want 1", len(section.PRs))
+			}
+		case "Team review requests (ready)":
+			if len(section.PRs) != 0 {
+				t.Fatalf("team review requests (ready) should exclude PR already reviewed by me: got %d", len(section.PRs))
+			}
+		}
+	}
+}
+
 func TestDraftPRsOnlyAppearInDraftSection(t *testing.T) {
 	raw := []RawPR{{
 		PR: models.PR{

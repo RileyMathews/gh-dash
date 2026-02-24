@@ -106,7 +106,7 @@ func newSections() []sectionDef {
 			name: "Team review requests (ready)",
 			match: func(pr EnrichedPR) bool {
 				return !pr.IsAuthoredByMe && !pr.PR.IsDraft && pr.IsAuthoredByWatched &&
-					pr.PR.CIStatus != models.CIStatusFailing && pr.NeedsReview
+					pr.PR.CIStatus != models.CIStatusFailing && pr.NeedsReview && !pr.HasReviewedByMe
 			},
 		},
 		{
@@ -133,7 +133,7 @@ func newSections() []sectionDef {
 			name: "Team review requests (not ready)",
 			match: func(pr EnrichedPR) bool {
 				return !pr.IsAuthoredByMe && !pr.PR.IsDraft && pr.IsAuthoredByWatched &&
-					pr.PR.CIStatus == models.CIStatusFailing && pr.NeedsReview
+					pr.PR.CIStatus == models.CIStatusFailing && pr.NeedsReview && !pr.HasReviewedByMe
 			},
 		},
 	}
